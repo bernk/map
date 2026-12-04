@@ -11,6 +11,8 @@ interface SettingsState {
   units: Units;
   coordFormat: CoordFormat;
   sidebarOpen: boolean;
+  /** Whether the bottom panel (e.g. a track's elevation profile) is shown for the selected object. */
+  profileOpen: boolean;
   view: { center: [number, number]; zoom: number; bearing: number; pitch: number };
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
@@ -24,6 +26,7 @@ export const useSettings = create<SettingsState>()(
       units: 'imperial',
       coordFormat: 'dd',
       sidebarOpen: true,
+      profileOpen: true,
       view: { center: [-121.76, 46.85], zoom: 9, bearing: 0, pitch: 0 },
       set: (patch) => setState(patch),
     }),

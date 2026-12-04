@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { IMPORTERS } from './importers';
 import { useObjects } from '../model/store';
-import { objectsBounds } from '../model/geometry';
 import type { MapObject } from '../model/types';
 import { useMap } from '../map/MapContext';
+import { zoomToObjects } from '../map/zoom';
 import { toast } from '../ui/toasts';
 
 /** Runs files through the matching importers, adds the results, and frames them on the map. */
@@ -37,9 +37,11 @@ export function useImportFiles() {
       }
       if (added.length) {
         toast(`Imported ${added.length} item${added.length === 1 ? '' : 's'}`, 'success');
-        if (added.length === 1) select(added[0].id);
-        const b = objectsBounds(added);
-        if (map && b) map.fitBounds(b, { padding: 80, maxZoom: 15, duration: 900 });
+        // Open the obvious item: the only thing imported, or else the only track or route.
+        const paths = added.filter((o) => o.type !== 'waypoint');
+        const focus = added.length === 1 ? added[0] : paths.length === 1 ? paths[0] : undefined;
+        if (focus) select(focus.id);
+        if (map) zoomToObjects(map, added, { maxZoom: 15 });
       }
       return added;
     },

@@ -5,8 +5,9 @@ import { Sidebar } from './sidebar/Sidebar';
 import { DropZone } from './import/DropZone';
 import { Toasts } from './ui/Toasts';
 import { useSettings } from './model/settings';
-import { OBJECT_MODULES } from './objects/registry';
-import { OBJECT_TYPES } from './model/types';
+import { LAYER_ORDER, OBJECT_MODULES } from './objects/registry';
+import { MapSelection } from './map/MapSelection';
+import { BottomPanel } from './BottomPanel';
 
 export default function App() {
   const sidebarOpen = useSettings((s) => s.sidebarOpen);
@@ -23,12 +24,13 @@ export default function App() {
             </button>
           )}
           <MapView>
-            {OBJECT_TYPES.map((t) => {
+            {LAYER_ORDER.map((t) => {
               const Layer = OBJECT_MODULES[t].MapLayer;
               return Layer ? <Layer key={t} /> : null;
             })}
+            <MapSelection />
           </MapView>
-          {/* Bottom panel slot (e.g. track elevation profile) goes here. */}
+          <BottomPanel />
         </main>
         <DropZone />
         <Toasts />

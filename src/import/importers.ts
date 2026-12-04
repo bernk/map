@@ -1,4 +1,5 @@
 import type { NewMapObject } from '../model/types';
+import { gpxImporter } from './gpx';
 
 export interface ImportResult {
   objects: NewMapObject[];
@@ -15,11 +16,8 @@ export interface Importer {
   parse: (file: File) => Promise<ImportResult>;
 }
 
-/** Registered importers. GPX, KML, GeoJSON, and photo importers get added here. */
-export const IMPORTERS: Importer[] = [];
+/** Registered importers, tried in order. */
+export const IMPORTERS: Importer[] = [gpxImporter];
 
 export const acceptAttribute = () =>
   IMPORTERS.flatMap((i) => [...i.extensions, ...(i.mimeTypes ?? [])]).join(',') || undefined;
-
-export const hasExtension = (file: File, ...exts: string[]) =>
-  exts.some((e) => file.name.toLowerCase().endsWith(e));

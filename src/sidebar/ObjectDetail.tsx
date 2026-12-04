@@ -1,9 +1,9 @@
 import { ChevronLeft, Crosshair, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { useObjects } from '../model/store';
-import { objectsBounds } from '../model/geometry';
 import { PALETTE, TYPE_LABELS, type MapObject } from '../model/types';
 import { moduleFor } from '../objects/registry';
 import { useMap } from '../map/MapContext';
+import { zoomToObjects } from '../map/zoom';
 
 export function ObjectDetail({ obj }: { obj: MapObject }) {
   const map = useMap();
@@ -12,12 +12,7 @@ export function ObjectDetail({ obj }: { obj: MapObject }) {
   const Icon = mod.icon;
   const Detail = mod.Detail;
 
-  const zoomTo = () => {
-    const b = objectsBounds([obj]);
-    if (!map || !b) return;
-    if (b[0][0] === b[1][0] && b[0][1] === b[1][1]) map.flyTo({ center: b[0], zoom: Math.max(map.getZoom(), 14) });
-    else map.fitBounds(b, { padding: 80, maxZoom: 16 });
-  };
+  const zoomTo = () => map && zoomToObjects(map, [obj]);
 
   const remove = () => {
     if (confirm(`Delete “${obj.name}”? This can't be undone.`)) removeObject(obj.id);

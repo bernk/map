@@ -47,7 +47,13 @@ export function MapView({ children }: { children?: ReactNode }) {
         view: { center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() },
       });
     });
-    m.on('load', () => setMap(m));
+    m.on('load', () => {
+      // On small screens start with the attribution collapsed behind its (i) button.
+      if (matchMedia('(max-width: 720px)').matches) {
+        m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+      }
+      setMap(m);
+    });
     if (import.meta.env.DEV) (window as unknown as { map: MLMap }).map = m;
 
     return () => {

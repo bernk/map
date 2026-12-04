@@ -18,22 +18,34 @@ export function CoordinateReadout({ map }: { map: MLMap }) {
       const req = ++latest.current;
       elevationAt(lat, lon).then((e) => req === latest.current && setEle(e));
     };
-    const onMove = (e: { lngLat: { lat: number; lng: number } }) => update(e.lngLat.lat, e.lngLat.lng);
+    // With no pointer over the map (touch devices, or the mouse elsewhere), show the map center.
+    let pointerOnMap = false;
+    const onMove = (e: { lngLat: { lat: number; lng: number } }) => {
+      pointerOnMap = true;
+      update(e.lngLat.lat, e.lngLat.lng);
+    };
+    const onOut = () => {
+      pointerOnMap = false;
+      showCenter();
+    };
     const showCenter = () => {
       const c = map.getCenter();
       update(c.lat, c.lng);
     };
     const onView = () => {
       setZoom(map.getZoom());
-      if (!matchMedia('(hover: hover)').matches) showCenter();
+      if (!pointerOnMap) showCenter();
     };
     onView();
-    showCenter();
     map.on('mousemove', onMove);
-    map.on('move', onView);
+    map.on('mouseout', onOut);
+    map.on('moveend', onView);
+    map.on('zoom', onView);
     return () => {
       map.off('mousemove', onMove);
-      map.off('move', onView);
+      map.off('mouseout', onOut);
+      map.off('moveend', onView);
+      map.off('zoom', onView);
     };
   }, [map]);
 

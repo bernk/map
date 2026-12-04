@@ -6,6 +6,8 @@ import { OBJECT_TYPES, TYPE_LABELS, type MapObject, type ObjectType } from '../m
 import { moduleFor, OBJECT_MODULES } from '../objects/registry';
 import { acceptAttribute } from '../import/importers';
 import { useImportFiles } from '../import/useImportFiles';
+import { useMap } from '../map/MapContext';
+import { zoomToObjects } from '../map/zoom';
 
 export function ObjectList() {
   const objects = useObjects((s) => s.objects);
@@ -96,6 +98,7 @@ export function ObjectList() {
 
 function ObjectRow({ obj }: { obj: MapObject }) {
   const { select, setVisible } = useObjects.getState();
+  const map = useMap();
   const units = useSettings((s) => s.units);
   const mod = moduleFor(obj);
   const Icon = mod.icon;
@@ -103,7 +106,13 @@ function ObjectRow({ obj }: { obj: MapObject }) {
 
   return (
     <li className={`object-row ${obj.visible ? '' : 'hidden-obj'}`}>
-      <button className="object-main" onClick={() => select(obj.id)}>
+      <button
+        className="object-main"
+        onClick={() => {
+          select(obj.id);
+          if (map && obj.visible) zoomToObjects(map, [obj]);
+        }}
+      >
         <span className="object-icon" style={{ background: obj.color }}>
           <Icon size={14} color="#fff" />
         </span>
