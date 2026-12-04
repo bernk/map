@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { del, get, set } from 'idb-keyval';
 import { PALETTE, type MapObject, type NewMapObject } from './types';
+import { newId } from './id';
 
 interface ObjectState {
   objects: MapObject[];
@@ -36,7 +37,7 @@ export const useObjects = create<ObjectState>()(
               visible: true,
               color: PALETTE[(existing + i) % PALETTE.length],
               ...o,
-              id: crypto.randomUUID(),
+              id: newId(),
               createdAt: Date.now(),
             }) as MapObject,
         );
