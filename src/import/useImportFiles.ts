@@ -4,6 +4,8 @@ import { useObjects } from '../model/store';
 import type { MapObject } from '../model/types';
 import { useMap } from '../map/MapContext';
 import { zoomToObjects } from '../map/zoom';
+import { useSettings } from '../model/settings';
+import { isNarrow } from '../ui/viewport';
 import { toast } from '../ui/toasts';
 
 /** Runs files through the matching importers, adds the results, and frames them on the map. */
@@ -41,6 +43,7 @@ export function useImportFiles() {
         const paths = added.filter((o) => o.type !== 'waypoint');
         const focus = added.length === 1 ? added[0] : paths.length === 1 ? paths[0] : undefined;
         if (focus) select(focus.id);
+        if (isNarrow()) useSettings.getState().set({ sidebarOpen: false });
         if (map) zoomToObjects(map, added, { maxZoom: 15 });
       }
       return added;

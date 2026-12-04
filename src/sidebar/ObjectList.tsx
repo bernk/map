@@ -8,6 +8,7 @@ import { acceptAttribute } from '../import/importers';
 import { useImportFiles } from '../import/useImportFiles';
 import { useMap } from '../map/MapContext';
 import { zoomToObjects } from '../map/zoom';
+import { isNarrow } from '../ui/viewport';
 
 export function ObjectList() {
   const objects = useObjects((s) => s.objects);
@@ -110,6 +111,8 @@ function ObjectRow({ obj }: { obj: MapObject }) {
         className="object-main"
         onClick={() => {
           select(obj.id);
+          // On phones the sidebar covers the map; get it out of the way to show the object.
+          if (isNarrow() && obj.visible) useSettings.getState().set({ sidebarOpen: false });
           if (map && obj.visible) zoomToObjects(map, [obj]);
         }}
       >

@@ -13,7 +13,7 @@ export function Sidebar() {
     <aside className="sidebar">
       <header className="app-header">
         <div className="brand">
-          <img src="/favicon.svg" alt="" width={26} height={26} />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={26} height={26} />
           <span>Waymark</span>
         </div>
         <div className="header-actions">
