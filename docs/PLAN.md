@@ -109,6 +109,12 @@ Fix what the goals require before building more on top.
 Done when: existing features work on the new storage, data survives a forced close, every edit undoes, the app opens
 offline, and the tests run automatically.
 
+**Status (December 2026): done.** Results on the 10× library (`npm run e2e:perf`, no GPU, so map frames aren't
+budgeted): opens to a listed library in about 1.4 s and draws every path by about 1.5 s; select, show/hide, a 1,000-item
+batch hide and its undo, and search each take under 30 ms of main-thread work; list scrolling holds 60 fps; scrubbing
+a 6,000-point track takes under 2 ms per move. Not yet measured: importing 300 files (Phase 1). Possible next gain:
+load path previews separately from the rest, so the list appears before the map data is ready.
+
 ### Phase 1: Data management
 
 - Tags: create, rename, merge, delete, color; tag objects from the list, the detail view, or a batch.
