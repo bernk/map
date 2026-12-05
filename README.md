@@ -1,6 +1,7 @@
 # Waymark
 
 A browser-based map for inspecting GPS data: tracks, routes, waypoints, and geotagged photos.
+Goals and roadmap: [docs/PLAN.md](docs/PLAN.md).
 
 ```bash
 npm install
