@@ -6,6 +6,7 @@ import { BASEMAPS, basemapLayerId, buildStyle } from './basemaps';
 import { useMap, useSetMap } from './MapContext';
 import { useSettings } from '../model/settings';
 import { LayerPicker } from './LayerPicker';
+import { OfflineBadge } from '../ui/OfflineBadge';
 import { CoordinateReadout } from './CoordinateReadout';
 import { MeasureButton, MeasureTool } from '../tools/MeasureTool';
 
@@ -107,6 +108,7 @@ export function MapView({ children }: { children?: ReactNode }) {
             <MeasureButton />
           </div>
           <CoordinateReadout map={map} />
+          <OfflineBadge />
           {children}
           <MeasureTool />
         </>

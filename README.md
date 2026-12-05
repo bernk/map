@@ -27,6 +27,9 @@ npm test           # unit tests (vitest)
   and the scrubber, and highlights that stretch on the map and the profile. Esc or the chip's × clears it.
 - **Saved on your device**: everything you import or edit is kept in the browser's database (IndexedDB) and written
   within a moment of each change. No account needed. Data from the first version of the app is carried over automatically.
+- **Works offline**: after one visit the app opens and works with no connection (a service worker keeps this version's
+  files). Your data is on the device, so everything but map tiles you haven't viewed works as usual; an "Offline" badge
+  says when you're offline. New versions download in the background and a message offers to reload into them.
 - **Undo and redo** for every edit, including imports and deletes: Cmd/Ctrl-Z, Shift-Cmd-Z or Ctrl-Y, the arrows in the
   sidebar header, or the Undo button on the message after a delete.
 - **Terrain elevation fill**: paths without recorded elevation (most GPX routes) are filled in from terrain data,
@@ -42,7 +45,8 @@ npm test           # unit tests (vitest)
 | `src/data/` | The on-device database (`db.ts`): object records, path points stored by column, batched writes, cross-tab updates; migration from the first version (`migrate.ts`); path summaries, map previews and point encoding (`pathData.ts`); on-demand point loading (`points.ts`) |
 | `src/map/` | MapLibre map (`MapView.tsx`), basemap catalogue (`basemaps.ts`), layer picker, coordinate/elevation readout, DEM elevation sampler (`dem.ts`) |
 | `src/tools/` | Map tools that take over clicks (`tool.ts`), the measure tool |
-| `src/ui/` | Toasts, undo/redo commands and shortcuts, the storage warning banner |
+| `src/ui/` | Toasts, undo/redo commands and shortcuts, the storage warning banner, offline badge, service worker registration and update prompt (`appUpdate.ts`) |
+| `build/` | Build plugins: the service worker generator (`serviceWorker.ts`) and its template (`sw.js`) |
 | `src/sidebar/` | Saved-items list, object detail panel, settings menu |
 | `src/import/` | Importer registry (`importers.ts`), import hook, drag-and-drop target |
 | `src/objects/registry.tsx` | Per-type modules: icon, list summary, detail section, map layer, bottom panel |

@@ -6,4 +6,6 @@
 - **After every commit pushed to `main`, deploy the site: `npm run deploy`.** It builds the current commit and
   publishes it to the `gh-pages` branch, which GitHub Pages serves at the custom domain in that branch's `CNAME`
   (the script keeps that file). The owner asked for this until a GitHub Actions workflow replaces it.
+- The service worker (offline support) exists only in production builds: check offline behavior with `npm run build`
+  and `npm run preview`, not the dev server.
 - "Paths" means tracks and routes together.
