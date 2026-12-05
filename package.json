@@ -12,7 +12,6 @@
     "deploy": "bash scripts/deploy-pages.sh"
   },
   "dependencies": {
-    "idb-keyval": "^6.3.0",
     "lucide-react": "^1.87.0",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",
@@ -20,10 +19,12 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/geojson": "^7946.0.16",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

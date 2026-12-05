@@ -10,11 +10,13 @@ import {
   formatShortDate,
   formatSpeed,
 } from '../../model/format';
-import { pathProfile } from './profile';
 import { usePathProfile } from './terrain';
+import type { PathStats } from './profile';
 
 export function PathDetail({ obj }: { obj: PathObject }) {
-  const { stats, eleSource } = usePathProfile(obj);
+  const profile = usePathProfile(obj);
+  // Until the points load, show what the stored summary knows.
+  const { stats, eleSource } = profile ?? { stats: summaryStats(obj), eleSource: 'recorded' as const };
   const units = useSettings((s) => s.units);
   const profileOpen = useSettings((s) => s.profileOpen);
   const set = useSettings((s) => s.set);
@@ -70,14 +72,19 @@ export function PathDetail({ obj }: { obj: PathObject }) {
 
 const ele = (m: number | undefined, units: Units) => (m !== undefined ? formatElevation(m, units) : undefined);
 
+function summaryStats(obj: PathObject): PathStats {
+  const s = obj.summary;
+  return { ...s, totalTime: s.start !== undefined && s.end !== undefined ? s.end - s.start : undefined };
+}
+
 function pointCountText(obj: PathObject): string {
-  if (obj.type === 'route') return `${obj.points.length.toLocaleString()} route points`;
-  const n = obj.segments.reduce((sum, s) => sum + s.length, 0);
-  return `${n.toLocaleString()} points${obj.segments.length > 1 ? ` in ${obj.segments.length} segments` : ''}`;
+  const { pointCount, segmentCount } = obj.summary;
+  if (obj.type === 'route') return `${pointCount.toLocaleString()} route points`;
+  return `${pointCount.toLocaleString()} points${segmentCount > 1 ? ` in ${segmentCount} segments` : ''}`;
 }
 
 export function pathSummary(obj: PathObject, units: Units): string {
-  const { stats } = pathProfile(obj);
+  const stats = obj.summary;
   const parts = [formatDistance(stats.distance, units)];
   if (stats.start !== undefined) parts.push(formatShortDate(stats.start));
   return parts.join(' · ');

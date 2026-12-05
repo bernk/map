@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { X } from 'lucide-react';
 import type { PathObject } from '../../model/types';
+import type { ResolvedProfile } from './terrain';
 import { useSettings } from '../../model/settings';
 import {
   distFactor,
@@ -29,6 +30,14 @@ const TAP_SLOP = 6;
  */
 export function ElevationPanel({ obj }: { obj: PathObject }) {
   const profile = usePathProfile(obj);
+  if (!profile) {
+    // Points are still loading (a moment) or missing: keep the panel's space so the map doesn't jump.
+    return <section className="bottom-panel elevation-panel" aria-label={`Elevation profile for ${obj.name}`} aria-busy />;
+  }
+  return <ProfileChart obj={obj} profile={profile} />;
+}
+
+function ProfileChart({ obj, profile }: { obj: PathObject; profile: ResolvedProfile }) {
   const { points, hasEle, hasTime, stats, eleSource } = profile;
   const units = useSettings((s) => s.units);
   const setSettings = useSettings((s) => s.set);

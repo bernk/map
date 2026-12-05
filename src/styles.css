@@ -339,3 +339,16 @@ input, textarea, select { font: inherit; color: inherit; }
   .measure-banner .wide { display: none; }
   .measure-banner .narrow { display: inline; }
 }
+
+.toast-action {
+  border: 0; background: none; color: var(--accent); font-weight: 650; padding: 4px 8px; border-radius: 6px; flex: none;
+}
+.toast-action:hover { background: var(--bg-subtle); }
+.icon-button:disabled { opacity: 0.35; pointer-events: none; }
+
+.storage-banner {
+  position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); z-index: 210; display: flex; gap: 8px;
+  align-items: flex-start; max-width: min(560px, calc(100% - 24px)); padding: 10px 14px; border-radius: var(--radius);
+  background: #fff4e6; color: #7a3a00; border: 1px solid #ffc078; box-shadow: var(--shadow); font-weight: 500;
+}
+.storage-banner svg { flex: none; margin-top: 2px; }

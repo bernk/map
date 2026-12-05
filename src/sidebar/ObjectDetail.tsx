@@ -1,5 +1,7 @@
 import { ChevronLeft, Crosshair, Eye, EyeOff, Trash2 } from 'lucide-react';
-import { useObjects } from '../model/store';
+import { history, useObjects } from '../model/store';
+import { toast } from '../ui/toasts';
+import { undoEntry } from '../ui/undo';
 import { PALETTE, TYPE_LABELS, type MapObject } from '../model/types';
 import { moduleFor } from '../objects/registry';
 import { useMap } from '../map/MapContext';
@@ -7,15 +9,17 @@ import { zoomToObjects } from '../map/zoom';
 
 export function ObjectDetail({ obj }: { obj: MapObject }) {
   const map = useMap();
-  const { select, updateObject, removeObject, setVisible } = useObjects.getState();
+  const { select, updateObject, removeObjects, setVisible } = useObjects.getState();
   const mod = moduleFor(obj);
   const Icon = mod.icon;
   const Detail = mod.Detail;
 
   const zoomTo = () => map && zoomToObjects(map, [obj]);
 
+  // No confirmation dialog: deleting is undoable, and the toast offers Undo right there.
   const remove = () => {
-    if (confirm(`Delete “${obj.name}”? This can't be undone.`)) removeObject(obj.id);
+    const entry = removeObjects([obj.id]);
+    toast(`Deleted “${obj.name}”`, 'info', 8000, { key: 'history', action: { label: 'Undo', run: () => undoEntry(entry) } });
   };
 
   return (
@@ -35,7 +39,8 @@ export function ObjectDetail({ obj }: { obj: MapObject }) {
             <input
               className="name-input"
               value={obj.name}
-              onChange={(e) => updateObject(obj.id, { name: e.target.value })}
+              onChange={(e) => updateObject(obj.id, { name: e.target.value }, { coalesce: `name:${obj.id}` })}
+              onBlur={history.seal}
               aria-label="Name"
             />
           </div>
@@ -76,7 +81,8 @@ export function ObjectDetail({ obj }: { obj: MapObject }) {
             rows={4}
             value={obj.notes ?? ''}
             placeholder="Add notes"
-            onChange={(e) => updateObject(obj.id, { notes: e.target.value })}
+            onChange={(e) => updateObject(obj.id, { notes: e.target.value }, { coalesce: `notes:${obj.id}` })}
+            onBlur={history.seal}
           />
         </label>
 

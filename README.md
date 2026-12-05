@@ -25,6 +25,10 @@ npm test           # unit tests (vitest)
 - **Reference point**: click the selected path on the map, or click its profile (tap on touch screens), to set a reference
   point. The readout then shows distance along the path, gain and loss, and for tracks the time, between the reference
   and the scrubber, and highlights that stretch on the map and the profile. Esc or the chip's × clears it.
+- **Saved on your device**: everything you import or edit is kept in the browser's database (IndexedDB) and written
+  within a moment of each change. No account needed. Data from the first version of the app is carried over automatically.
+- **Undo and redo** for every edit, including imports and deletes: Cmd/Ctrl-Z, Shift-Cmd-Z or Ctrl-Y, the arrows in the
+  sidebar header, or the Undo button on the message after a delete.
 - **Terrain elevation fill**: paths without recorded elevation (most GPX routes) are filled in from terrain data,
   densifying long straight legs first so the profile is meaningful.
 
@@ -34,9 +38,11 @@ npm test           # unit tests (vitest)
 
 | Path | What it holds |
 | --- | --- |
-| `src/model/` | Data model (`types.ts`), object store persisted to IndexedDB (`store.ts`), UI settings persisted to localStorage (`settings.ts`), formatting and geometry helpers |
+| `src/model/` | Data model (`types.ts`), the library store and its edit actions (`store.ts`), undo/redo history (`history.ts`), UI settings persisted to localStorage (`settings.ts`), formatting and geometry helpers |
+| `src/data/` | The on-device database (`db.ts`): object records, path points stored by column, batched writes, cross-tab updates; migration from the first version (`migrate.ts`); path summaries, map previews and point encoding (`pathData.ts`); on-demand point loading (`points.ts`) |
 | `src/map/` | MapLibre map (`MapView.tsx`), basemap catalogue (`basemaps.ts`), layer picker, coordinate/elevation readout, DEM elevation sampler (`dem.ts`) |
 | `src/tools/` | Map tools that take over clicks (`tool.ts`), the measure tool |
+| `src/ui/` | Toasts, undo/redo commands and shortcuts, the storage warning banner |
 | `src/sidebar/` | Saved-items list, object detail panel, settings menu |
 | `src/import/` | Importer registry (`importers.ts`), import hook, drag-and-drop target |
 | `src/objects/registry.tsx` | Per-type modules: icon, list summary, detail section, map layer, bottom panel |

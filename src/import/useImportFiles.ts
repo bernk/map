@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { IMPORTERS } from './importers';
 import { useObjects } from '../model/store';
-import type { MapObject } from '../model/types';
+import type { MapObject, NewMapObject } from '../model/types';
 import { useMap } from '../map/MapContext';
 import { zoomToObjects } from '../map/zoom';
 import { useSettings } from '../model/settings';
@@ -14,7 +14,7 @@ export function useImportFiles() {
   return useCallback(
     async (files: File[]) => {
       const { addObjects, select } = useObjects.getState();
-      const added: MapObject[] = [];
+      const parsed: NewMapObject[] = [];
       const unsupported: string[] = [];
 
       for (const file of files) {
@@ -26,12 +26,18 @@ export function useImportFiles() {
         try {
           const result = await importer.parse(file);
           if (result.objects.length === 0) toast(`${file.name}: nothing to import`, 'warn');
-          added.push(...addObjects(result.objects.map((o) => ({ sourceFile: file.name, ...o }))));
+          parsed.push(...result.objects.map((o) => ({ sourceFile: file.name, ...o })));
           result.warnings?.forEach((w) => toast(`${file.name}: ${w}`, 'warn'));
         } catch (err) {
           toast(`${file.name}: ${err instanceof Error ? err.message : 'import failed'}`, 'error', 8000);
         }
       }
+
+      // Everything from one import is added at once, so it's one undo step.
+      const n = files.length - unsupported.length;
+      const added: MapObject[] = parsed.length
+        ? addObjects(parsed, n > 1 ? `Import ${n} files` : undefined)
+        : [];
 
       if (unsupported.length) {
         const names = unsupported.length > 3 ? `${unsupported.length} files` : unsupported.join(', ');

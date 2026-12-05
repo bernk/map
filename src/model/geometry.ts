@@ -2,17 +2,6 @@ import type { GeoPoint, MapObject } from './types';
 
 export type Bounds = [[number, number], [number, number]]; // [[west, south], [east, north]]
 
-/** All coordinates of an object, flattened. */
-export function objectPoints(obj: MapObject): GeoPoint[] {
-  switch (obj.type) {
-    case 'waypoint':
-      return [obj];
-    case 'track':
-      return obj.segments.flat();
-    case 'route':
-      return obj.points;
-  }
-}
 
 export function boundsOf(points: GeoPoint[]): Bounds | null {
   if (points.length === 0) return null;
@@ -27,7 +16,16 @@ export function boundsOf(points: GeoPoint[]): Bounds | null {
 }
 
 export function objectsBounds(objs: MapObject[]): Bounds | null {
-  return boundsOf(objs.flatMap(objectPoints));
+  if (objs.length === 0) return null;
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const o of objs) {
+    const [ow, os, oe, on] = o.type === 'waypoint' ? [o.lon, o.lat, o.lon, o.lat] : o.summary.bbox;
+    if (ow < w) w = ow;
+    if (oe > e) e = oe;
+    if (os < s) s = os;
+    if (on > n) n = on;
+  }
+  return [[w, s], [e, n]];
 }
 
 const EARTH_RADIUS = 6371008.8;

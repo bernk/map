@@ -14,6 +14,26 @@ import { useCursor, usePathCursor } from './cursor';
 import { usePathProfile } from './terrain';
 import { toolActive } from '../../tools/tool';
 
+/** The selected path at full resolution, wider than the rest. Routes are dashed, as in RouteLayer. */
+const selectedLayers = (dashed: boolean): AddLayerObject[] => [
+  {
+    id: 'path-selected-casing',
+    type: 'line',
+    source: 'path-selected',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': 9, 'line-opacity': 0.9 },
+  },
+  {
+    id: 'path-selected',
+    type: 'line',
+    source: 'path-selected',
+    layout: dashed ? { 'line-join': 'round' } : { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': 5, ...(dashed && { 'line-dasharray': [2, 1.5] }) },
+  },
+];
+const SELECTED_TRACK = selectedLayers(false);
+const SELECTED_ROUTE = selectedLayers(true);
+
 const STRETCH_LAYERS: AddLayerObject[] = [
   {
     id: 'path-stretch-casing',
@@ -55,13 +75,30 @@ export function PathOverlay() {
 }
 
 function SelectedPath({ path }: { path: PathObject }) {
-  const map = useMap()!;
   const profile = usePathProfile(path);
-  const { points } = profile;
+  return profile ? <PathFurniture path={path} points={profile.points} /> : null;
+}
+
+function PathFurniture({ path, points }: { path: PathObject; points: ProfilePoint[] }) {
+  const map = useMap()!;
   const { index, refIndex, source } = usePathCursor(points);
 
   // Leaving this path clears its cursor.
   useEffect(() => () => useCursor.getState().clear(), []);
+
+  const line = useMemo<FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { color: path.color },
+          geometry: { type: 'MultiLineString', coordinates: segmentLines(points, 0, points.length - 1) },
+        },
+      ],
+    }),
+    [points, path.color],
+  );
 
   const ends = useMemo<FeatureCollection>(() => {
     if (points.length < 2) return EMPTY;
@@ -75,19 +112,14 @@ function SelectedPath({ path }: { path: PathObject }) {
 
   const stretch = useMemo<FeatureCollection>(() => {
     if (refIndex === null || index === null || refIndex === index) return EMPTY;
-    const a = Math.min(refIndex, index), b = Math.max(refIndex, index);
-    // One line per segment, so gaps in a track stay gaps.
-    const lines: number[][][] = [];
-    for (let k = a; k <= b; k++) {
-      if (k === a || points[k].seg !== points[k - 1].seg) lines.push([]);
-      lines[lines.length - 1].push([points[k].lon, points[k].lat]);
-    }
+    const lines = segmentLines(points, Math.min(refIndex, index), Math.max(refIndex, index));
     return {
       type: 'FeatureCollection',
       features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } }],
     };
   }, [points, index, refIndex]);
 
+  useGeoJsonLayers(map, 'path-selected', line, path.type === 'route' ? SELECTED_ROUTE : SELECTED_TRACK);
   useGeoJsonLayers(map, 'path-stretch', stretch, STRETCH_LAYERS);
   useGeoJsonLayers(map, 'path-ends', ends, END_LAYERS);
 
@@ -121,6 +153,16 @@ function SelectedPath({ path }: { path: PathObject }) {
       <PointMarker map={map} point={scrubPt} kind="scrub" color={path.color} />
     </>
   );
+}
+
+/** Coordinates of points a..b (inclusive), one line per segment so gaps in a track stay gaps. */
+function segmentLines(points: ProfilePoint[], a: number, b: number): number[][][] {
+  const lines: number[][][] = [];
+  for (let k = a; k <= b; k++) {
+    if (k === a || points[k].seg !== points[k - 1].seg) lines.push([]);
+    lines[lines.length - 1].push([points[k].lon, points[k].lat]);
+  }
+  return lines;
 }
 
 /** DOM marker on the path, above every map layer. The scrub marker is labelled with elevation and time. */

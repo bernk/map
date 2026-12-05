@@ -2,7 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
-import { useObjects } from './model/store';
+import { flushWrites, openLibrary, useObjects } from './model/store';
+
+openLibrary();
+// Write any queued edits right away when the page is hidden or closed (they'd otherwise wait a moment).
+addEventListener('pagehide', () => void flushWrites());
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flushWrites());
 
 if (import.meta.env.DEV) (window as unknown as { objects: typeof useObjects }).objects = useObjects;
 

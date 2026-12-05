@@ -9,11 +9,14 @@ import { LAYER_ORDER, MAP_OVERLAYS, OBJECT_MODULES } from './objects/registry';
 import { MapSelection } from './map/MapSelection';
 import { BottomPanel } from './BottomPanel';
 import { useTool } from './tools/tool';
+import { useUndoShortcuts } from './ui/undo';
+import { StorageBanner } from './ui/StorageBanner';
 
 export default function App() {
   const sidebarOpen = useSettings((s) => s.sidebarOpen);
   const set = useSettings((s) => s.set);
   const tool = useTool((s) => s.tool);
+  useUndoShortcuts();
 
   return (
     <MapProvider>
@@ -38,6 +41,7 @@ export default function App() {
           <BottomPanel />
           {/* Messages sit over the map, below any active tool's banner. */}
           <Toasts />
+          <StorageBanner />
         </main>
         <DropZone />
       </div>

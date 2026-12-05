@@ -19,7 +19,11 @@ interface BaseObject {
   name: string;
   visible: boolean;
   color: string;
+  /** Ids of the tags this object carries. */
+  tags: string[];
   createdAt: number;
+  /** Last change to any field, epoch ms. */
+  updatedAt: number;
   notes?: string;
   /** Name of the file this object was imported from. */
   sourceFile?: string;
@@ -29,16 +33,47 @@ export interface Waypoint extends BaseObject, GeoPoint {
   type: 'waypoint';
 }
 
-/** A recorded path. Each segment is a continuous run of points (GPX <trkseg>). */
-export interface Track extends BaseObject {
-  type: 'track';
-  segments: GeoPoint[][];
+/** [west, south, east, north] */
+export type BBox = [number, number, number, number];
+
+/**
+ * What the app needs to know about a path without loading its points: enough to list, sort, filter and
+ * frame it. Computed once when the path is stored; points never change after that.
+ */
+export interface PathSummary {
+  bbox: BBox;
+  pointCount: number;
+  segmentCount: number;
+  /** Meters. */
+  distance: number;
+  /** Recorded climb and descent, in meters (paths with elevation only). */
+  gain?: number;
+  loss?: number;
+  /** First and last recorded times, epoch ms (paths with times only). */
+  start?: number;
+  end?: number;
+  movingTime?: number;
+  minEle?: number;
+  maxEle?: number;
 }
 
-/** A planned path. */
-export interface Route extends BaseObject {
+interface PathBase extends BaseObject {
+  summary: PathSummary;
+  /**
+   * A simplified copy of the line, for drawing every path on the map at once: one flat
+   * [lon, lat, lon, lat, …] array per segment. The full points are loaded on demand (see usePathPoints).
+   */
+  preview: Float64Array[];
+}
+
+/** A recorded path. Its points come in segments: continuous runs (GPX <trkseg>). */
+export interface Track extends PathBase {
+  type: 'track';
+}
+
+/** A planned path (always one segment). */
+export interface Route extends PathBase {
   type: 'route';
-  points: GeoPoint[];
 }
 
 export type MapObject = Waypoint | Track | Route;
@@ -47,15 +82,26 @@ export type MapObject = Waypoint | Track | Route;
 export type PathObject = Track | Route;
 export const isPath = (o: MapObject): o is PathObject => o.type === 'track' || o.type === 'route';
 
-/** A path's geometry as segments (a route is a single segment). */
-export const pathSegments = (o: PathObject): GeoPoint[][] => (o.type === 'track' ? o.segments : [o.points]);
+/** A path's full geometry: segments of points. */
+export type Segments = GeoPoint[][];
 
-/** Input shape for creating objects; ids, colors etc. are filled in by the store. */
-export type NewMapObject = MapObject extends infer T
-  ? T extends MapObject
-    ? Omit<T, 'id' | 'createdAt' | 'visible' | 'color'> & Partial<Pick<T, 'visible' | 'color'>>
-    : never
-  : never;
+/** Fields the store fills in when an object is created. */
+type Generated = 'id' | 'createdAt' | 'updatedAt' | 'visible' | 'color' | 'tags';
+type Optional = Partial<Pick<BaseObject, 'visible' | 'color' | 'tags'>>;
+
+/** Input shape for creating objects (e.g. from an importer). Paths come with their full points. */
+export type NewMapObject =
+  | (Omit<Waypoint, Generated> & Optional)
+  | (Omit<Track, Generated | 'summary' | 'preview'> & Optional & { segments: Segments })
+  | (Omit<Route, Generated | 'summary' | 'preview'> & Optional & { segments: Segments });
+
+export interface Tag {
+  id: string;
+  name: string;
+  color?: string;
+  createdAt: number;
+  updatedAt: number;
+}
 
 export const TYPE_LABELS: Record<ObjectType, { singular: string; plural: string }> = {
   track: { singular: 'Track', plural: 'Tracks' },
@@ -66,3 +112,6 @@ export const TYPE_LABELS: Record<ObjectType, { singular: string; plural: string 
 export const OBJECT_TYPES: ObjectType[] = ['track', 'route', 'waypoint'];
 
 export const PALETTE = ['#e8590c', '#1c7ed6', '#d6336c', '#2f9e44', '#7048e8', '#f59f00', '#0c8599', '#495057'];
+
+/** The library's natural order: oldest first. Ties (e.g. objects migrated from one import) go by id. */
+export const byCreation = (a: BaseObject, b: BaseObject) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

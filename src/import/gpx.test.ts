@@ -38,7 +38,7 @@ describe('parseGpx', () => {
 
   it('reads routes and waypoints, skipping invalid points', () => {
     const route = objects.find((o) => o.type === 'route');
-    expect(route && route.type === 'route' && route.points).toHaveLength(2);
+    expect(route && route.type === 'route' && route.segments[0]).toHaveLength(2);
     const wpts = objects.filter((o) => o.type === 'waypoint');
     expect(wpts).toHaveLength(1);
     expect(wpts[0]).toMatchObject({ name: 'Panorama Point', ele: 2070, notes: 'Views' });

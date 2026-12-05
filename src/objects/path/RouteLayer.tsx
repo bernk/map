@@ -1,10 +1,7 @@
-import { useMemo } from 'react';
 import type { AddLayerObject } from 'maplibre-gl';
-import type { FeatureCollection } from 'geojson';
 import { useMap } from '../../map/MapContext';
-import { useGeoJsonLayers, whenSelected } from '../../map/useGeoJsonLayers';
-import { useObjects } from '../../model/store';
-import type { Route } from '../../model/types';
+import { useGeoJsonLayers } from '../../map/useGeoJsonLayers';
+import { usePathFeatures } from './pathFeatures';
 
 /** Routes are planned rather than recorded, so they're dashed. */
 const LAYERS: AddLayerObject[] = [
@@ -13,14 +10,14 @@ const LAYERS: AddLayerObject[] = [
     type: 'line',
     source: 'routes',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
-    paint: { 'line-color': '#fff', 'line-width': whenSelected(9, 6), 'line-opacity': 0.85 },
+    paint: { 'line-color': '#fff', 'line-width': 6, 'line-opacity': 0.85 },
   },
   {
     id: 'route-line',
     type: 'line',
     source: 'routes',
     layout: { 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': whenSelected(5, 3), 'line-dasharray': [2, 1.5] },
+    paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [2, 1.5] },
   },
   {
     id: 'route-hit',
@@ -32,21 +29,7 @@ const LAYERS: AddLayerObject[] = [
 
 export function RouteLayer() {
   const map = useMap()!;
-  const objects = useObjects((s) => s.objects);
-  const selectedId = useObjects((s) => s.selectedId);
-  const data = useMemo<FeatureCollection>(
-    () => ({
-      type: 'FeatureCollection',
-      features: objects
-        .filter((o): o is Route => o.type === 'route' && o.visible)
-        .map((r) => ({
-          type: 'Feature',
-          properties: { id: r.id, color: r.color, selected: r.id === selectedId },
-          geometry: { type: 'LineString', coordinates: r.points.map((p) => [p.lon, p.lat]) },
-        })),
-    }),
-    [objects, selectedId],
-  );
+  const data = usePathFeatures('route');
   useGeoJsonLayers(map, 'routes', data, LAYERS);
   return null;
 }

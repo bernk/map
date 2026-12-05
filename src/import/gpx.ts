@@ -70,7 +70,7 @@ export function parseGpx(xml: string, fallbackName = 'Untitled'): ImportResult {
       type: 'route',
       name: text(rte, 'name') ?? (rtes.length > 1 ? `${fallbackName} route ${i + 1}` : `${fallbackName} route`),
       notes: text(rte, 'desc') ?? text(rte, 'cmt'),
-      points: pts,
+      segments: [pts],
     });
   });
 

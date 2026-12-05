@@ -1,5 +1,5 @@
 import { haversine } from '../../model/geometry';
-import { pathSegments, type GeoPoint, type PathObject } from '../../model/types';
+import type { GeoPoint, Segments } from '../../model/types';
 
 export interface ProfilePoint extends GeoPoint {
   /** Cumulative distance from the start, in meters. Gaps between segments add no distance. */
@@ -44,15 +44,14 @@ export const MOVING_WINDOW = 30_000;
 /** GPS elevation is noisy; climbs and descents smaller than this (m) are ignored. */
 export const ELEVATION_THRESHOLD = 5;
 
-const cache = new WeakMap<GeoPoint[][] | GeoPoint[], PathProfile>();
+const cache = new WeakMap<Segments, PathProfile>();
 
-/** Derived per-point distances and summary stats from the path's own data. Cached per geometry, which the store never mutates. */
-export function pathProfile(path: PathObject): PathProfile {
-  const key = path.type === 'track' ? path.segments : path.points;
-  let p = cache.get(key);
+/** Per-point distances and summary stats from a path's own points. Cached per points array, which never changes. */
+export function pathProfile(segments: Segments): PathProfile {
+  let p = cache.get(segments);
   if (!p) {
-    p = computeProfile(pathSegments(path));
-    cache.set(key, p);
+    p = computeProfile(segments);
+    cache.set(segments, p);
   }
   return p;
 }
@@ -107,7 +106,13 @@ export function computeProfile(segments: GeoPoint[][]): PathProfile {
 
   const eles = points.filter((p) => p.ele !== undefined).map((p) => p.ele!);
   if (eles.length > 0) {
-    Object.assign(stats, climb(eles), { minEle: Math.min(...eles), maxEle: Math.max(...eles) });
+    // A loop, not Math.min(...eles): spreading a long track's points can exceed the argument limit.
+    let minEle = Infinity, maxEle = -Infinity;
+    for (const e of eles) {
+      if (e < minEle) minEle = e;
+      if (e > maxEle) maxEle = e;
+    }
+    Object.assign(stats, climb(eles), { minEle, maxEle });
   }
 
   return { points, hasEle: eles.length > 0, hasTime: timed, stats };
