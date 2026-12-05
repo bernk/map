@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "build:e2e": "vite build --mode e2e --outDir dist-e2e",
+    "build:e2e": "vite build --mode e2e --outDir dist-e2e --sourcemap",
     "e2e": "npm run build:e2e && playwright test --project desktop --project phone",
     "e2e:perf": "npm run build:e2e && playwright test --project perf",
     "typecheck": "tsc -b",

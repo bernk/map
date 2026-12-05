@@ -10,15 +10,30 @@ import { request, transactionDone } from './idb';
  *   Deleted objects stay as records with `deletedAt` set, so deletes can sync and be recovered.
  * - `paths`: each path's full points, encoded by column (see EncodedSegment). Loaded only when needed.
  * - `tags`: tag records.
- * - `meta`: small key/value settings for the database itself (e.g. which migrations have run).
+ * - `meta`: small key/value settings for the database itself (e.g. which migrations have run), plus:
+ *   - `counter`: bumped in the same transaction as every write to `objects`. **Anything that writes
+ *     `objects` must bump it** (or delete the snapshot).
+ *   - `snapshot`: the whole live library in one record, with the counter it reflects. Reading one record
+ *     is ~10× faster than reading thousands, so startup uses it when its counter is current, and reads the
+ *     object records otherwise. It's rewritten when the app is idle or hidden.
  *
  * Writes are queued and committed together, a moment after they're made, in one transaction. Other tabs
  * are told which records changed so they can reload them.
  */
 export const DB_NAME = 'waymark';
-const DB_VERSION = 1;
+/**
+ * 1: first layout. 2: same stores, but every write bumps `meta.counter` (the snapshot depends on it).
+ * Opening a newer version makes tabs running older code close their connection (see onversionchange),
+ * so they can't write without bumping the counter.
+ */
+const DB_VERSION = 2;
 
 export type ObjectRecord = MapObject & { deletedAt?: number };
+interface Snapshot {
+  counter: number;
+  objects: MapObject[];
+  tags: Tag[];
+}
 interface PathRecord {
   id: string;
   segments: EncodedSegment[];
@@ -35,6 +50,7 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore('tags', { keyPath: 'id' });
         db.createObjectStore('meta');
       }
+      // Version 2 adds no stores; there can't be a snapshot from version 1 to invalidate.
     };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
@@ -63,6 +79,10 @@ export class Library {
   private failures = 0;
   private channel: BroadcastChannel | null = null;
   private closed = false;
+  /** The database's `counter` as of what this tab knows (its own writes and changes it has been told about). */
+  private counter = 0;
+  /** The counter of the snapshot in the database, as far as this tab knows. */
+  private snapshotCounter = -1;
 
   private constructor(
     private db: IDBDatabase,
@@ -84,15 +104,46 @@ export class Library {
     return new Library(db, events);
   }
 
-  /** Everything except deleted objects, oldest first, plus tags. */
-  async load(): Promise<{ objects: MapObject[]; tags: Tag[] }> {
-    const tx = this.db.transaction(['objects', 'tags'], 'readonly');
+  /**
+   * Everything except deleted objects, oldest first, plus tags. `fromSnapshot` says whether the fast path
+   * was used (if not, the caller should save a snapshot once it can).
+   */
+  async load(): Promise<{ objects: MapObject[]; tags: Tag[]; fromSnapshot: boolean }> {
+    const tx = this.db.transaction(['objects', 'tags', 'meta'], 'readonly');
+    const meta = tx.objectStore('meta');
+    const [counter, snapshot] = await Promise.all([
+      request(meta.get('counter') as IDBRequest<number | undefined>),
+      request(meta.get('snapshot') as IDBRequest<Snapshot | undefined>),
+    ]);
+    this.counter = counter ?? 0;
+    this.snapshotCounter = snapshot?.counter ?? -1;
+    if (snapshot && snapshot.counter === this.counter) {
+      return { objects: snapshot.objects, tags: snapshot.tags, fromSnapshot: true };
+    }
     const [records, tags] = await Promise.all([
       request(tx.objectStore('objects').getAll() as IDBRequest<ObjectRecord[]>),
       request(tx.objectStore('tags').getAll() as IDBRequest<Tag[]>),
     ]);
     const objects = records.filter((r) => r.deletedAt === undefined).sort(byCreation);
-    return { objects, tags };
+    return { objects, tags, fromSnapshot: false };
+  }
+
+  /**
+   * Saves the library as one record for fast startup. `objects` must be the full live library as this tab
+   * has it; it's only saved if nothing has been written since that this tab doesn't know about.
+   */
+  async saveSnapshot(objects: MapObject[], tags: Tag[]): Promise<boolean> {
+    if (this.closed || this.hasPendingWrites) return false;
+    if (this.snapshotCounter === this.counter) return true; // already current
+    const tx = this.db.transaction('meta', 'readwrite');
+    const done = transactionDone(tx);
+    const meta = tx.objectStore('meta');
+    const counter = (await request(meta.get('counter') as IDBRequest<number | undefined>)) ?? 0;
+    const ok = counter === this.counter;
+    if (ok) meta.put({ counter, objects, tags } satisfies Snapshot, 'snapshot');
+    await done;
+    if (ok) this.snapshotCounter = counter;
+    return ok;
   }
 
   async loadDeleted(): Promise<ObjectRecord[]> {
@@ -136,22 +187,28 @@ export class Library {
     this.pendingPaths.clear();
     this.events.onSaveStatus?.({ state: 'saving' });
 
+    let counter = 0;
     this.flushing = (async () => {
-      const tx = this.db.transaction(['objects', 'paths'], 'readwrite');
-      const os = tx.objectStore('objects'), ps = tx.objectStore('paths');
+      const tx = this.db.transaction(['objects', 'paths', 'meta'], 'readwrite');
+      const done = transactionDone(tx);
+      const os = tx.objectStore('objects'), ps = tx.objectStore('paths'), meta = tx.objectStore('meta');
       // Points first: an object record is never committed without them (it's one transaction anyway).
       for (const p of paths) ps.put(p);
       for (const o of objects) os.put(o);
-      const done = transactionDone(tx);
+      counter = ((await request(meta.get('counter') as IDBRequest<number | undefined>)) ?? 0) + 1;
+      meta.put(counter, 'counter');
       tx.commit?.();
       await done;
     })();
 
     try {
       await this.flushing;
+      // If another tab wrote in between, our count is behind the database's, and no snapshot is saved
+      // until we've caught up (see receive).
+      if (counter === this.counter + 1) this.counter = counter;
       this.failures = 0;
       this.events.onSaveStatus?.({ state: 'saved' });
-      this.channel?.postMessage({ ids: objects.map((o) => o.id) });
+      this.channel?.postMessage({ ids: objects.map((o) => o.id), counter });
     } catch (err) {
       // Put the failed records back, unless they've been superseded meanwhile, and try again later.
       for (const o of objects) if (!this.pendingObjects.has(o.id)) this.pendingObjects.set(o.id, o);
@@ -173,11 +230,17 @@ export class Library {
     }, delay);
   }
 
-  private async receive(msg: { ids?: string[] }) {
+  private async receive(msg: { ids?: string[]; counter?: number }) {
     if (!msg?.ids?.length || this.closed) return;
-    const os = this.db.transaction('objects').objectStore('objects');
-    const records = await Promise.all(msg.ids.map((id) => request(os.get(id) as IDBRequest<ObjectRecord | undefined>)));
+    const tx = this.db.transaction(['objects', 'meta']);
+    const os = tx.objectStore('objects');
+    const [records, counter] = await Promise.all([
+      Promise.all(msg.ids.map((id) => request(os.get(id) as IDBRequest<ObjectRecord | undefined>))),
+      request(tx.objectStore('meta').get('counter') as IDBRequest<number | undefined>),
+    ]);
     this.events.onRemoteChange?.(records.filter((r): r is ObjectRecord => r !== undefined));
+    // Caught up only if this message brings us to the database's current count.
+    if (counter !== undefined && msg.counter === counter && !this.hasPendingWrites) this.counter = counter;
   }
 
   close() {

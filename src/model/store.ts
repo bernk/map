@@ -206,13 +206,23 @@ let opening: Promise<void> | null = null;
 export function openLibrary(): Promise<void> {
   opening ??= (async () => {
     try {
+      performance.mark('waymark:open-start');
       library = await Library.open({
-        onRemoteChange: applyRemote,
-        onSaveStatus: (saveStatus) => useObjects.setState({ saveStatus }),
+        onRemoteChange: (records) => {
+          applyRemote(records);
+          scheduleSnapshot();
+        },
+        onSaveStatus: (saveStatus) => {
+          useObjects.setState({ saveStatus });
+          if (saveStatus.state === 'saved') scheduleSnapshot();
+        },
         onVersionChange: () =>
           useObjects.setState({ storageError: 'The app was updated in another tab. Reload this page to keep saving.' }),
       });
-      const { objects, tags } = await library.load();
+      performance.mark('waymark:db-open');
+      const { objects, tags, fromSnapshot } = await library.load();
+      performance.mark('waymark:db-loaded');
+      if (!fromSnapshot) scheduleSnapshot();
       // Anything created before the database opened goes after what was stored.
       useObjects.setState((s) => ({
         objects: [...objects, ...s.objects.filter((o) => !objects.some((x) => x.id === o.id))],
@@ -236,6 +246,25 @@ export function openLibrary(): Promise<void> {
 /** Writes anything queued right away (e.g. when the page is being hidden or closed). */
 export function flushWrites(): Promise<void> {
   return library?.flush() ?? Promise.resolve();
+}
+
+let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Saves the startup snapshot (see db.ts) once things have been quiet for a while, when the browser is idle. */
+function scheduleSnapshot(delay = 5000) {
+  clearTimeout(snapshotTimer);
+  snapshotTimer = setTimeout(() => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => void saveSnapshot(), { timeout: 10_000 });
+    else void saveSnapshot();
+  }, delay);
+}
+
+/** Saves the startup snapshot now (e.g. as the page is hidden). Never throws: it's only an optimization. */
+export async function saveSnapshot(): Promise<void> {
+  clearTimeout(snapshotTimer);
+  const { objects, tags, hydrated } = useObjects.getState();
+  if (!library || !hydrated) return;
+  await library.saveSnapshot(objects, tags).catch((err) => console.warn('Could not save the startup snapshot', err));
 }
 
 export function getLibrary(): Library | null {

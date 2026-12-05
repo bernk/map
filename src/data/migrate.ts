@@ -93,6 +93,7 @@ export async function migrateFromV1(db: IDBDatabase): Promise<void> {
       os.put(record);
     }
     meta.put({ at: Date.now(), count: converted.length }, FLAG);
+    meta.delete('snapshot'); // objects changed: see the note on `counter` in db.ts
   }
   await done;
 }

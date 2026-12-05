@@ -2,10 +2,11 @@ import type { BBox, GeoPoint, PathSummary, Segments } from '../model/types';
 import { computeProfile } from '../objects/path/profile';
 
 /**
- * Deviation allowed when simplifying a path for its map preview, in meters. GPS tracks are noisier than
- * this, so the preview is indistinguishable from the full line at any useful zoom.
+ * Deviation allowed when simplifying a path for its map preview, in meters: about 2 px at zoom 16, so
+ * previews look right wherever a whole region is in view. The selected path is always drawn from its
+ * full points. Real GPS tracks keep about a quarter of their points at this tolerance.
  */
-export const PREVIEW_TOLERANCE = 2;
+export const PREVIEW_TOLERANCE = 5;
 
 /** Summary and preview for a path's points; computed once, when the path is stored. */
 export function describePath(segments: Segments): { summary: PathSummary; preview: Float64Array[] } {

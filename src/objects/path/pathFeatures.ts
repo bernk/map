@@ -1,42 +1,28 @@
 import { useEffect, useMemo } from 'react';
 import type { FilterSpecification, Map } from 'maplibre-gl';
-import type { Feature, FeatureCollection, MultiLineString } from 'geojson';
 import { useObjects } from '../../model/store';
 import type { PathObject } from '../../model/types';
+import { VISIBLE, type SourceItem } from '../../map/objectSource';
 
-/** Coordinates per preview, cached: they never change, and edits to a path keep its preview array. */
-const coordCache = new WeakMap<Float64Array[], number[][][]>();
+/** Map items per path, reused while the path is unchanged (see useObjectSource). */
+const itemCache = new WeakMap<PathObject, SourceItem>();
 
-function previewCoords(preview: Float64Array[]): number[][][] {
-  let c = coordCache.get(preview);
-  if (!c) {
-    c = preview.map((flat) => {
-      const line: number[][] = new Array(flat.length / 2);
-      for (let i = 0; i < line.length; i++) line[i] = [flat[i * 2], flat[i * 2 + 1]];
-      return line;
-    });
-    coordCache.set(preview, c);
-  }
-  return c;
+function pathItem(o: PathObject): SourceItem {
+  let it = itemCache.get(o);
+  if (!it) itemCache.set(o, (it = { id: o.id, geometry: o.preview, props: { id: o.id, color: o.color, visible: o.visible } }));
+  return it;
 }
 
 /**
- * Visible paths of one type as GeoJSON, drawn from their simplified previews. Selection isn't part of
- * this data (the selected path is drawn on top by PathOverlay), so selecting doesn't redraw every path.
+ * Every path of one type, drawn from its simplified preview (hidden ones too: layers filter on `visible`).
+ * Selection isn't part of this data (the selected path is drawn on top by PathOverlay).
  */
-export function usePathFeatures(type: PathObject['type']): FeatureCollection {
+export function usePathItems(type: PathObject['type']): SourceItem[] {
   const objects = useObjects((s) => s.objects);
   return useMemo(() => {
-    const features: Feature<MultiLineString>[] = [];
-    for (const o of objects) {
-      if (o.type !== type || !o.visible) continue;
-      features.push({
-        type: 'Feature',
-        properties: { id: o.id, color: o.color },
-        geometry: { type: 'MultiLineString', coordinates: previewCoords(o.preview) },
-      });
-    }
-    return { type: 'FeatureCollection', features };
+    const items: SourceItem[] = [];
+    for (const o of objects) if (o.type === type) items.push(pathItem(o));
+    return items;
   }, [objects, type]);
 }
 
@@ -48,7 +34,7 @@ export function usePathFeatures(type: PathObject['type']): FeatureCollection {
 export function useHideSelected(map: Map, layerIds: string[]) {
   const selectedId = useObjects((s) => s.selectedId);
   useEffect(() => {
-    const filter: FilterSpecification | null = selectedId ? ['!=', ['get', 'id'], selectedId] : null;
+    const filter = (selectedId ? ['all', VISIBLE, ['!=', ['get', 'id'], selectedId]] : VISIBLE) as FilterSpecification;
     for (const id of layerIds) if (map.getLayer(id)) map.setFilter(id, filter);
   }, [map, layerIds, selectedId]);
 }

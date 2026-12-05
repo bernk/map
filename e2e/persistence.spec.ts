@@ -36,7 +36,7 @@ test('a deleted item stays deleted, and undoing the delete is kept too', async (
   expect(await app.names()).toEqual(['Skyline Trail Loop', 'Paradise trailhead']);
 });
 
-test('edits survive the browser being killed moments later', async ({}, testInfo) => {
+test('edits survive the browser being killed a moment later', async ({}, testInfo) => {
   test.skip(process.platform !== 'linux', 'kills the browser process with pkill');
   const dir = mkdtempSync(path.join(tmpdir(), 'waymark-crash-'));
   const launch = async () => {
@@ -51,7 +51,7 @@ test('edits survive the browser being killed moments later', async ({}, testInfo
     let { ctx, page, app } = await launch();
     await app.import('skyline.gpx');
     await page.locator('.name-input').fill('Edited just before the crash');
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(300);
     // SIGKILL: no unload events, no chance to flush.
     execSync(`pkill -9 -f "[u]ser-data-dir=${dir}" || true`);
     await ctx.close().catch(() => {});

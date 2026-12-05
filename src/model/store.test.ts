@@ -186,3 +186,64 @@ describe('migration from the first version', () => {
     expect(dbs.map((d) => d.name)).toEqual(['waymark']);
   });
 });
+
+describe('startup snapshot', () => {
+  it('is used when current, and gives the same library', async () => {
+    S.useObjects.getState().addObjects([track('T'), waypoint('W')]);
+    await S.flushWrites();
+    await S.saveSnapshot();
+    await reopen();
+    const loaded = await S.getLibrary()!.load();
+    expect(loaded.fromSnapshot).toBe(true);
+    expect(S.useObjects.getState().objects.map((o) => o.name)).toEqual(['T', 'W']);
+    expect(S.useObjects.getState().objects[0]).toMatchObject({ type: 'track', summary: { pointCount: 50 } });
+  });
+
+  it('is ignored once anything has been written after it', async () => {
+    const [a] = S.useObjects.getState().addObjects([waypoint('A')]);
+    await S.flushWrites();
+    await S.saveSnapshot();
+    S.useObjects.getState().updateObject(a.id, { name: 'A2' });
+    S.useObjects.getState().addObjects([waypoint('B')]);
+    // Closed before a new snapshot was saved (e.g. the app was killed).
+    await reopen();
+    expect(S.useObjects.getState().objects.map((o) => o.name)).toEqual(['A2', 'B']);
+  });
+
+  it("isn't saved by a tab that missed another tab's write", async () => {
+    S.useObjects.getState().addObjects([waypoint('A')]);
+    await S.flushWrites();
+    const mine = S.getLibrary()!;
+    // Another tab writes directly (its broadcast hasn't arrived here).
+    const { Library } = await import('../data/db');
+    const other = await Library.open();
+    await other.load();
+    other.write([{ ...S.useObjects.getState().objects[0], name: 'Changed elsewhere', updatedAt: Date.now() }]);
+    await other.flush();
+    expect(await mine.saveSnapshot([], [])).toBe(false);
+    other.close();
+  });
+});
+
+describe('database versions', () => {
+  it('makes a tab with an older connection stop writing when a newer version opens', async () => {
+    // Simulate an old tab holding a version-1 connection.
+    globalThis.indexedDB = new IDBFactory();
+    const old = await new Promise<IDBDatabase>((resolve) => {
+      const r = indexedDB.open('waymark', 1);
+      r.onupgradeneeded = () => {
+        for (const name of ['objects', 'paths', 'tags']) r.result.createObjectStore(name, { keyPath: 'id' });
+        r.result.createObjectStore('meta');
+      };
+      r.onsuccess = () => resolve(r.result);
+    });
+    let closedOld = false;
+    old.onversionchange = () => {
+      closedOld = true;
+      old.close();
+    };
+    await freshStore();
+    expect(closedOld).toBe(true);
+    expect(S.useObjects.getState().storageError).toBeNull();
+  });
+});

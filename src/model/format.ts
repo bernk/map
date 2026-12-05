@@ -51,14 +51,15 @@ export function formatElapsed(ms: number): string {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-export const formatClock = (t: number) =>
-  new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+// Formatters are made once: creating one per call (as toLocaleTimeString does) is slow enough to matter
+// when scrubbing or listing thousands of items.
+const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+const date = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
-export const formatDate = (t: number) =>
-  new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-
-export const formatShortDate = (t: number) =>
-  new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+export const formatClock = (t: number) => clock.format(t);
+export const formatDate = (t: number) => date.format(t);
+export const formatShortDate = (t: number) => shortDate.format(t);
 
 /** Meters → display units for elevation (ft or m) and distance (mi or km). */
 export const eleFactor = (u: Units) => (u === 'imperial' ? 3.28084 : 1);
