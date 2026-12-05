@@ -13,6 +13,9 @@ npm test           # unit tests (vitest)
 
 - **Base maps**: OpenTopoMap, USGS Topo, Esri World Topo, satellite, OpenStreetMap; hillshade and 3D terrain overlays.
 - **Cursor readout** showing coordinates and terrain elevation.
+- **Measure tool** (ruler button): click or tap two points for the straight-line distance between them. Drag either
+  end to adjust; a third click starts over; Esc exits. Long lines follow the great circle the distance is measured on.
+- **Compass** appears only while the map is rotated or tilted; tap it to return to north-up and flat.
 - **GPX import** (button or drag and drop) of tracks, routes, and waypoints.
 - **Paths** (tracks and routes): stats (distance, elevation gain and loss, high and low points; for tracks also total and
   moving time and moving speed) and an elevation profile under the map. Hover or drag along the profile, or hover the
@@ -32,6 +35,7 @@ npm test           # unit tests (vitest)
 | --- | --- |
 | `src/model/` | Data model (`types.ts`), object store persisted to IndexedDB (`store.ts`), UI settings persisted to localStorage (`settings.ts`), formatting and geometry helpers |
 | `src/map/` | MapLibre map (`MapView.tsx`), basemap catalogue (`basemaps.ts`), layer picker, coordinate/elevation readout, DEM elevation sampler (`dem.ts`) |
+| `src/tools/` | Map tools that take over clicks (`tool.ts`), the measure tool |
 | `src/sidebar/` | Saved-items list, object detail panel, settings menu |
 | `src/import/` | Importer registry (`importers.ts`), import hook, drag-and-drop target |
 | `src/objects/registry.tsx` | Per-type modules: icon, list summary, detail section, map layer, bottom panel |

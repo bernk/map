@@ -12,6 +12,7 @@ import type { ProfilePoint } from './profile';
 import { nearestIndex } from './profile';
 import { useCursor, usePathCursor } from './cursor';
 import { usePathProfile } from './terrain';
+import { toolActive } from '../../tools/tool';
 
 const STRETCH_LAYERS: AddLayerObject[] = [
   {
@@ -96,7 +97,7 @@ function SelectedPath({ path }: { path: PathObject }) {
     const at = (e: { lngLat: { lng: number; lat: number } }) => nearestIndex(points, e.lngLat.lng, e.lngLat.lat);
     type Ev = { point: { x: number; y: number }; lngLat: { lng: number; lat: number } };
     const onMove = (e: Ev) => onPath(e) && useCursor.getState().scrub(points, at(e), 'map');
-    const onClick = (e: Ev) => onPath(e) && useCursor.getState().setRef(points, at(e));
+    const onClick = (e: Ev) => !toolActive() && onPath(e) && useCursor.getState().setRef(points, at(e));
     map.on('mousemove', onMove);
     map.on('click', onClick);
     return () => {

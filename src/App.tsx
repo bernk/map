@@ -8,14 +8,16 @@ import { useSettings } from './model/settings';
 import { LAYER_ORDER, MAP_OVERLAYS, OBJECT_MODULES } from './objects/registry';
 import { MapSelection } from './map/MapSelection';
 import { BottomPanel } from './BottomPanel';
+import { useTool } from './tools/tool';
 
 export default function App() {
   const sidebarOpen = useSettings((s) => s.sidebarOpen);
   const set = useSettings((s) => s.set);
+  const tool = useTool((s) => s.tool);
 
   return (
     <MapProvider>
-      <div className={`app ${sidebarOpen ? '' : 'sidebar-closed'}`}>
+      <div className={`app ${sidebarOpen ? '' : 'sidebar-closed'} ${tool ? 'tool-active' : ''}`}>
         {sidebarOpen && <Sidebar />}
         <main className="main">
           {!sidebarOpen && (
@@ -34,9 +36,10 @@ export default function App() {
             <MapSelection />
           </MapView>
           <BottomPanel />
+          {/* Messages sit over the map, below any active tool's banner. */}
+          <Toasts />
         </main>
         <DropZone />
-        <Toasts />
       </div>
     </MapProvider>
   );

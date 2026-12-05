@@ -7,6 +7,7 @@ import { useMap, useSetMap } from './MapContext';
 import { useSettings } from '../model/settings';
 import { LayerPicker } from './LayerPicker';
 import { CoordinateReadout } from './CoordinateReadout';
+import { MeasureButton, MeasureTool } from '../tools/MeasureTool';
 
 /**
  * The map surface. `children` are layer components (one per object type) that
@@ -40,6 +41,13 @@ export function MapView({ children }: { children?: ReactNode }) {
     const scale = new ScaleControl({ unit: s.units, maxWidth: 120 });
     m.addControl(scale, 'bottom-left');
     scaleRef.current = scale;
+
+    // The compass only earns its space once the map is rotated or tilted; tapping it resets both.
+    const updateCompass = () =>
+      m.getContainer().classList.toggle('north-up', Math.abs(m.getBearing()) < 0.5 && m.getPitch() < 0.5);
+    updateCompass();
+    m.on('rotate', updateCompass);
+    m.on('pitch', updateCompass);
 
     m.on('moveend', () => {
       const c = m.getCenter();
@@ -94,9 +102,13 @@ export function MapView({ children }: { children?: ReactNode }) {
       <div ref={container} className="map" />
       {map && (
         <>
-          <LayerPicker />
+          <div className="map-tools">
+            <LayerPicker />
+            <MeasureButton />
+          </div>
           <CoordinateReadout map={map} />
           {children}
+          <MeasureTool />
         </>
       )}
     </div>

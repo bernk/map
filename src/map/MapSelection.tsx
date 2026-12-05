@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { Map as MLMap } from 'maplibre-gl';
 import { useMap } from './MapContext';
 import { useObjects } from '../model/store';
+import { toolActive } from '../tools/tool';
 
 /**
  * Layers that can be clicked to select an object, topmost first. Each feature
@@ -32,12 +33,13 @@ export function MapSelection() {
   const map = useMap()!;
   useEffect(() => {
     const onClick = (e: { point: { x: number; y: number } }) => {
+      if (toolActive()) return;
       const id = hitObjectId(map, e.point);
       const { selectedId, select } = useObjects.getState();
       if (id && id !== selectedId) select(id);
     };
     const onMove = (e: { point: { x: number; y: number } }) => {
-      map.getCanvas().style.cursor = hitObjectId(map, e.point) ? 'pointer' : '';
+      map.getCanvas().style.cursor = !toolActive() && hitObjectId(map, e.point) ? 'pointer' : '';
     };
     map.on('click', onClick);
     map.on('mousemove', onMove);
