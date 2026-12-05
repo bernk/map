@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import type { FilterSpecification, Map } from 'maplibre-gl';
 import type { Feature, FeatureCollection, MultiLineString } from 'geojson';
 import { useObjects } from '../../model/store';
 import type { PathObject } from '../../model/types';
@@ -37,4 +38,17 @@ export function usePathFeatures(type: PathObject['type']): FeatureCollection {
     }
     return { type: 'FeatureCollection', features };
   }, [objects, type]);
+}
+
+/**
+ * Leaves the selected path out of the drawn (not the clickable) layers: PathOverlay draws it at full
+ * resolution, and its simplified copy shouldn't show beside it at high zoom. A filter change doesn't
+ * re-process the source's data, so this stays cheap however many paths there are.
+ */
+export function useHideSelected(map: Map, layerIds: string[]) {
+  const selectedId = useObjects((s) => s.selectedId);
+  useEffect(() => {
+    const filter: FilterSpecification | null = selectedId ? ['!=', ['get', 'id'], selectedId] : null;
+    for (const id of layerIds) if (map.getLayer(id)) map.setFilter(id, filter);
+  }, [map, layerIds, selectedId]);
 }

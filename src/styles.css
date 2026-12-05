@@ -80,7 +80,6 @@ input, textarea, select { font: inherit; color: inherit; }
 .empty-state p { margin: 6px 0; }
 .empty-state strong { color: var(--text); }
 
-.object-group { border-bottom: 1px solid var(--border); }
 .group-header {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; border: 0; background: var(--bg-subtle);
   font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);
@@ -88,7 +87,6 @@ input, textarea, select { font: inherit; color: inherit; }
 .group-header .count { margin-left: auto; font-weight: 500; }
 .group-header .rot { transform: rotate(-90deg); }
 .group-header svg { transition: transform 0.15s; }
-.object-group ul { list-style: none; margin: 0; padding: 0; }
 
 .object-row { display: flex; align-items: center; padding-right: 8px; }
 .object-row:hover { background: #f8faf8; }
@@ -359,3 +357,11 @@ input, textarea, select { font: inherit; color: inherit; }
   font-weight: 600; backdrop-filter: blur(4px);
 }
 .app.sidebar-closed .offline-badge { left: 60px; }
+
+/* The list is windowed (useVirtualRows): rows have fixed heights and are positioned absolutely. */
+.object-list { position: relative; list-style: none; margin: 0; padding: 0; }
+.object-list > li { position: absolute; left: 0; right: 0; top: 0; contain: layout style; }
+.object-list > .object-row { height: 54px; }
+.object-list > .group-row { height: 38px; }
+.object-list .group-header { height: 38px; padding-top: 0; padding-bottom: 0; }
+.object-list > .group-row:not(:first-child) { border-top: 1px solid var(--border); }

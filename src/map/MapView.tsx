@@ -63,7 +63,10 @@ export function MapView({ children }: { children?: ReactNode }) {
       }
       setMap(m);
     });
-    if (import.meta.env.DEV) (window as unknown as { map: MLMap }).map = m;
+    if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+      (window as unknown as { map: MLMap }).map = m;
+      import('../testHooks').then(({ hooks }) => (hooks.map = m));
+    }
 
     return () => {
       setMap(null);

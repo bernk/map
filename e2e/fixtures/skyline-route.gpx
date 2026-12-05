@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="waymark-tests" xmlns="http://www.topografix.com/GPX/1/1">
+  <rte>
+    <name>Skyline planned route</name>
+    <rtept lat="46.786200" lon="-121.735600"/>
+    <rtept lat="46.787907" lon="-121.735765"/>
+    <rtept lat="46.789903" lon="-121.736220"/>
+    <rtept lat="46.791598" lon="-121.735722"/>
+    <rtept lat="46.793225" lon="-121.734721"/>
+    <rtept lat="46.795005" lon="-121.733874"/>
+    <rtept lat="46.796485" lon="-121.732727"/>
+    <rtept lat="46.798352" lon="-121.731967"/>
+    <rtept lat="46.799786" lon="-121.730554"/>
+    <rtept lat="46.801532" lon="-121.729422"/>
+    <rtept lat="46.801811" lon="-121.729015"/>
+    <rtept lat="46.801809" lon="-121.729019"/>
+    <rtept lat="46.802135" lon="-121.728219"/>
+    <rtept lat="46.802631" lon="-121.725615"/>
+    <rtept lat="46.802624" lon="-121.723484"/>
+    <rtept lat="46.801026" lon="-121.721495"/>
+    <rtept lat="46.799854" lon="-121.719932"/>
+    <rtept lat="46.798117" lon="-121.719992"/>
+    <rtept lat="46.796376" lon="-121.720595"/>
+    <rtept lat="46.794765" lon="-121.721515"/>
+    <rtept lat="46.793186" lon="-121.723061"/>
+    <rtept lat="46.792048" lon="-121.725048"/>
+    <rtept lat="46.790642" lon="-121.726767"/>
+    <rtept lat="46.789191" lon="-121.728441"/>
+    <rtept lat="46.787963" lon="-121.730346"/>
+    <rtept lat="46.787013" lon="-121.732585"/>
+    <rtept lat="46.786442" lon="-121.735204"/>
+    <rtept lat="46.786200" lon="-121.735600"/>
+  </rte>
+</gpx>

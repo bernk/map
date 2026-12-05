@@ -1,7 +1,9 @@
 import type { AddLayerObject } from 'maplibre-gl';
 import { useMap } from '../../map/MapContext';
 import { useGeoJsonLayers } from '../../map/useGeoJsonLayers';
-import { usePathFeatures } from './pathFeatures';
+import { useHideSelected, usePathFeatures } from './pathFeatures';
+
+const DRAWN = ['route-casing', 'route-line'];
 
 /** Routes are planned rather than recorded, so they're dashed. */
 const LAYERS: AddLayerObject[] = [
@@ -31,5 +33,6 @@ export function RouteLayer() {
   const map = useMap()!;
   const data = usePathFeatures('route');
   useGeoJsonLayers(map, 'routes', data, LAYERS);
+  useHideSelected(map, DRAWN);
   return null;
 }

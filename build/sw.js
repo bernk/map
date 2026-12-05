@@ -48,5 +48,6 @@ self.addEventListener('fetch', (event) => {
 
 async function fromCache(request) {
   const cache = await caches.open(CACHE);
-  return cache.match(request, { ignoreSearch: true });
+  // ignoreVary: precache requests and page requests differ in headers (e.g. Origin) that servers list in Vary.
+  return cache.match(request, { ignoreSearch: true, ignoreVary: true });
 }

@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
-import { flushWrites, openLibrary, useObjects } from './model/store';
+import { flushWrites, openLibrary } from './model/store';
 import { registerServiceWorker } from './ui/appUpdate';
 
 openLibrary();
@@ -11,7 +11,7 @@ registerServiceWorker();
 addEventListener('pagehide', () => void flushWrites());
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flushWrites());
 
-if (import.meta.env.DEV) (window as unknown as { objects: typeof useObjects }).objects = useObjects;
+if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') import('./testHooks');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

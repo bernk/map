@@ -1,7 +1,9 @@
 import type { AddLayerObject } from 'maplibre-gl';
 import { useMap } from '../../map/MapContext';
 import { useGeoJsonLayers } from '../../map/useGeoJsonLayers';
-import { usePathFeatures } from './pathFeatures';
+import { useHideSelected, usePathFeatures } from './pathFeatures';
+
+const DRAWN = ['track-casing', 'track-line'];
 
 const LAYERS: AddLayerObject[] = [
   {
@@ -31,5 +33,6 @@ export function TrackLayer() {
   const map = useMap()!;
   const data = usePathFeatures('track');
   useGeoJsonLayers(map, 'tracks', data, LAYERS);
+  useHideSelected(map, DRAWN);
   return null;
 }

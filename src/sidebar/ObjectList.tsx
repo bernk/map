@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Eye, EyeOff, FileUp, Search, X } from 'lucide-react';
 import { useObjects } from '../model/store';
-import { useSettings } from '../model/settings';
+import { useSettings, type Units } from '../model/settings';
 import { OBJECT_TYPES, TYPE_LABELS, type MapObject, type ObjectType } from '../model/types';
 import { moduleFor, OBJECT_MODULES } from '../objects/registry';
 import { acceptAttribute } from '../import/importers';
@@ -9,6 +9,13 @@ import { useImportFiles } from '../import/useImportFiles';
 import { useMap } from '../map/MapContext';
 import { zoomToObjects } from '../map/zoom';
 import { isNarrow } from '../ui/viewport';
+import { useRememberedScroll, useVirtualRows } from './useVirtualRows';
+
+const ROW_H = 54;
+const HEADER_H = 38;
+const listScroll = { top: 0 };
+
+type Row = { kind: 'header'; type: ObjectType; count: number } | { kind: 'item'; obj: MapObject };
 
 export function ObjectList() {
   const objects = useObjects((s) => s.objects);
@@ -16,7 +23,9 @@ export function ObjectList() {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Partial<Record<ObjectType, boolean>>>({});
   const fileInput = useRef<HTMLInputElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const importFiles = useImportFiles();
+  const units = useSettings((s) => s.units);
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -25,6 +34,19 @@ export function ObjectList() {
       (g) => g.items.length > 0,
     );
   }, [objects, query]);
+
+  // One flat list of group headers and items, rendered a window at a time.
+  const rows = useMemo(() => {
+    const out: Row[] = [];
+    for (const { type, items } of groups) {
+      out.push({ kind: 'header', type, count: items.length });
+      if (!collapsed[type]) for (const obj of items) out.push({ kind: 'item', obj });
+    }
+    return out;
+  }, [groups, collapsed]);
+  const heights = useMemo(() => rows.map((r) => (r.kind === 'header' ? HEADER_H : ROW_H)), [rows]);
+  const { total, first, last, offsetOf } = useVirtualRows(scroller, heights);
+  useRememberedScroll(scroller, listScroll);
 
   return (
     <div className="panel">
@@ -55,7 +77,7 @@ export function ObjectList() {
         />
       </div>
 
-      <div className="panel-scroll">
+      <div className="panel-scroll" ref={scroller}>
         {hydrated && objects.length === 0 && (
           <div className="empty-state">
             <FileUp size={32} />
@@ -67,46 +89,41 @@ export function ObjectList() {
         )}
         {objects.length > 0 && groups.length === 0 && <p className="muted pad">No items match “{query}”.</p>}
 
-        {groups.map(({ type, items }) => {
-          const Icon = OBJECT_MODULES[type].icon;
-          const isCollapsed = collapsed[type];
-          return (
-            <section key={type} className="object-group">
-              <button
-                className="group-header"
-                onClick={() => setCollapsed((c) => ({ ...c, [type]: !c[type] }))}
-                aria-expanded={!isCollapsed}
-              >
-                <ChevronDown size={16} className={isCollapsed ? 'rot' : ''} />
-                <Icon size={15} />
-                <span>{TYPE_LABELS[type].plural}</span>
-                <span className="count">{items.length}</span>
-              </button>
-              {!isCollapsed && (
-                <ul>
-                  {items.map((o) => (
-                    <ObjectRow key={o.id} obj={o} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
+        <ul className="object-list" style={{ height: total }}>
+          {rows.slice(first, last).map((row, k) => {
+            const top = offsetOf(first + k);
+            if (row.kind === 'item') return <ObjectRow key={row.obj.id} obj={row.obj} units={units} top={top} />;
+            const Icon = OBJECT_MODULES[row.type].icon;
+            return (
+              <li key={`group-${row.type}`} className="group-row" style={{ transform: `translateY(${top}px)` }}>
+                <button
+                  className="group-header"
+                  onClick={() => setCollapsed((c) => ({ ...c, [row.type]: !c[row.type] }))}
+                  aria-expanded={!collapsed[row.type]}
+                >
+                  <ChevronDown size={16} className={collapsed[row.type] ? 'rot' : ''} />
+                  <Icon size={15} />
+                  <span>{TYPE_LABELS[row.type].plural}</span>
+                  <span className="count">{row.count.toLocaleString()}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );
 }
 
-function ObjectRow({ obj }: { obj: MapObject }) {
+const ObjectRow = memo(function ObjectRow({ obj, units, top }: { obj: MapObject; units: Units; top: number }) {
   const { select, setVisible } = useObjects.getState();
   const map = useMap();
-  const units = useSettings((s) => s.units);
   const mod = moduleFor(obj);
   const Icon = mod.icon;
   const summary = mod.summary?.(obj, units) ?? obj.sourceFile ?? '';
 
   return (
-    <li className={`object-row ${obj.visible ? '' : 'hidden-obj'}`}>
+    <li className={`object-row ${obj.visible ? '' : 'hidden-obj'}`} style={{ transform: `translateY(${top}px)` }}>
       <button
         className="object-main"
         onClick={() => {
@@ -133,4 +150,4 @@ function ObjectRow({ obj }: { obj: MapObject }) {
       </button>
     </li>
   );
-}
+});

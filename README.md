@@ -8,6 +8,8 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # type-check + production build into dist/
 npm test           # unit tests (vitest)
+npm run e2e        # end-to-end tests in a real browser (Playwright), desktop and phone layouts
+npm run e2e:perf   # the quality bar from docs/PLAN.md, measured on a generated 10× library
 ```
 
 ## Features
@@ -46,6 +48,7 @@ npm test           # unit tests (vitest)
 | `src/map/` | MapLibre map (`MapView.tsx`), basemap catalogue (`basemaps.ts`), layer picker, coordinate/elevation readout, DEM elevation sampler (`dem.ts`) |
 | `src/tools/` | Map tools that take over clicks (`tool.ts`), the measure tool |
 | `src/ui/` | Toasts, undo/redo commands and shortcuts, the storage warning banner, offline badge, service worker registration and update prompt (`appUpdate.ts`) |
+| `e2e/` | End-to-end tests (Playwright) and their fixtures; `library.ts` generates the 10× test library, `perf.spec.ts` measures the quality bar |
 | `build/` | Build plugins: the service worker generator (`serviceWorker.ts`) and its template (`sw.js`) |
 | `src/sidebar/` | Saved-items list, object detail panel, settings menu |
 | `src/import/` | Importer registry (`importers.ts`), import hook, drag-and-drop target |
