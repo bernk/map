@@ -1,6 +1,6 @@
 /* Waymark service worker. Generated into the build by build/serviceWorker.ts; not used in development. */
-const VERSION = 'd707821db5df';
-const PRECACHE = ["./assets/index-BDC_o4Eo.js","./assets/index-BShak80K.css","./assets/maplibre-gl-worker-BIfDCW5g.mjs","./favicon.svg","./index.html"];
+const VERSION = '6e3a42ffdeff';
+const PRECACHE = ["./assets/index-BGJgjkNo.js","./assets/index-CllsmWpi.css","./assets/maplibre-gl-worker-BIfDCW5g.mjs","./favicon.svg","./index.html"];
 const CACHE = `waymark-app-${VERSION}`;
 const INDEX = new URL('./index.html', self.registration.scope).href;
 
@@ -48,5 +48,6 @@ self.addEventListener('fetch', (event) => {
 
 async function fromCache(request) {
   const cache = await caches.open(CACHE);
-  return cache.match(request, { ignoreSearch: true });
+  // ignoreVary: precache requests and page requests differ in headers (e.g. Origin) that servers list in Vary.
+  return cache.match(request, { ignoreSearch: true, ignoreVary: true });
 }
