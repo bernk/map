@@ -43,6 +43,13 @@ export interface Route extends BaseObject {
 
 export type MapObject = Waypoint | Track | Route;
 
+/** Tracks and routes: anything with a line and an elevation profile. */
+export type PathObject = Track | Route;
+export const isPath = (o: MapObject): o is PathObject => o.type === 'track' || o.type === 'route';
+
+/** A path's geometry as segments (a route is a single segment). */
+export const pathSegments = (o: PathObject): GeoPoint[][] => (o.type === 'track' ? o.segments : [o.points]);
+
 /** Input shape for creating objects; ids, colors etc. are filled in by the store. */
 export type NewMapObject = MapObject extends infer T
   ? T extends MapObject

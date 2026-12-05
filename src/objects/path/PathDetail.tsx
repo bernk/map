@@ -1,5 +1,5 @@
 import { AreaChart } from 'lucide-react';
-import type { Track } from '../../model/types';
+import type { PathObject } from '../../model/types';
 import { useSettings, type Units } from '../../model/settings';
 import {
   formatClock,
@@ -10,10 +10,11 @@ import {
   formatShortDate,
   formatSpeed,
 } from '../../model/format';
-import { trackProfile } from './profile';
+import { pathProfile } from './profile';
+import { usePathProfile } from './terrain';
 
-export function TrackDetail({ obj }: { obj: Track }) {
-  const { stats } = trackProfile(obj);
+export function PathDetail({ obj }: { obj: PathObject }) {
+  const { stats, eleSource } = usePathProfile(obj);
   const units = useSettings((s) => s.units);
   const profileOpen = useSettings((s) => s.profileOpen);
   const set = useSettings((s) => s.set);
@@ -54,8 +55,9 @@ export function TrackDetail({ obj }: { obj: Track }) {
           ))}
       </dl>
       <p className="muted small">
-        {stats.pointCount.toLocaleString()} points
-        {obj.segments.length > 1 && ` in ${obj.segments.length} segments`}
+        {eleSource === 'terrain' && 'Elevation from terrain data. '}
+        {eleSource === 'loading' && 'Loading elevation from terrain data… '}
+        {pointCountText(obj)}
       </p>
       {!profileOpen && (
         <button className="secondary-button" onClick={() => set({ profileOpen: true })}>
@@ -68,8 +70,14 @@ export function TrackDetail({ obj }: { obj: Track }) {
 
 const ele = (m: number | undefined, units: Units) => (m !== undefined ? formatElevation(m, units) : undefined);
 
-export function trackSummary(obj: Track, units: Units): string {
-  const { stats } = trackProfile(obj);
+function pointCountText(obj: PathObject): string {
+  if (obj.type === 'route') return `${obj.points.length.toLocaleString()} route points`;
+  const n = obj.segments.reduce((sum, s) => sum + s.length, 0);
+  return `${n.toLocaleString()} points${obj.segments.length > 1 ? ` in ${obj.segments.length} segments` : ''}`;
+}
+
+export function pathSummary(obj: PathObject, units: Units): string {
+  const { stats } = pathProfile(obj);
   const parts = [formatDistance(stats.distance, units)];
   if (stats.start !== undefined) parts.push(formatShortDate(stats.start));
   return parts.join(' · ');

@@ -14,10 +14,15 @@ npm test           # unit tests (vitest)
 - **Base maps**: OpenTopoMap, USGS Topo, Esri World Topo, satellite, OpenStreetMap; hillshade and 3D terrain overlays.
 - **Cursor readout** showing coordinates and terrain elevation.
 - **GPX import** (button or drag and drop) of tracks, routes, and waypoints.
-- **Tracks**: stats (distance, total and moving time, moving speed, elevation gain and loss, high and low points) and an
-  elevation profile under the map. Hover or drag along the profile, or along the track on the map, to see distance,
-  elevation, time of day, elapsed time and speed at that spot. The profile can use distance or time as its horizontal axis.
-  Arrow keys step along it (Shift for bigger steps).
+- **Paths** (tracks and routes): stats (distance, elevation gain and loss, high and low points; for tracks also total and
+  moving time and moving speed) and an elevation profile under the map. Hover or drag along the profile, or hover the
+  path on the map, to see distance, elevation, and for tracks time of day, elapsed time and speed at that spot. Tracks
+  can use time instead of distance as the profile's horizontal axis. Arrow keys step along the profile (Shift for bigger steps).
+- **Reference point**: click the selected path on the map, or click its profile (tap on touch screens), to set a reference
+  point. The readout then shows distance along the path, gain and loss, and for tracks the time, between the reference
+  and the scrubber, and highlights that stretch on the map and the profile. Esc or the chip's × clears it.
+- **Terrain elevation fill**: paths without recorded elevation (most GPX routes) are filled in from terrain data,
+  densifying long straight legs first so the profile is meaningful.
 
 `samples/skyline-loop-synthetic.gpx` is a made-up hike near Mount Rainier for trying the app: real terrain elevations plus GPS-style noise and a 15-minute stop.
 
@@ -30,7 +35,8 @@ npm test           # unit tests (vitest)
 | `src/sidebar/` | Saved-items list, object detail panel, settings menu |
 | `src/import/` | Importer registry (`importers.ts`), import hook, drag-and-drop target |
 | `src/objects/registry.tsx` | Per-type modules: icon, list summary, detail section, map layer, bottom panel |
-| `src/objects/track/` | Track stats (`profile.ts`), map layer and scrub marker, detail stats, elevation profile panel |
+| `src/objects/path/` | Path stats (`profile.ts`), terrain elevation fill (`terrain.ts`), scrub/reference cursor (`cursor.ts`), track and route layers, selected-path overlay, detail stats, elevation profile panel |
+| `src/objects/waypoint/` | Waypoint map layer |
 
 ## Adding an object feature
 

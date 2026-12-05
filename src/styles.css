@@ -262,7 +262,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .segmented button.on { background: var(--accent-soft); color: var(--accent); }
 .ep-chart { position: relative; flex: 1; min-height: 0; }
 .ep-chart svg { position: absolute; inset: 0; display: block; cursor: crosshair; touch-action: none; user-select: none; }
-.ep-chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ep-chart svg:focus { outline: none; }
+.ep-chart.keyboard svg:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ep-chart .tick line { stroke: #eceee9; }
 .ep-chart .tick text, .ep-chart text.tick, .ep-chart .axis-unit { font-size: 11px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
 .ep-chart .axis-unit { font-weight: 600; }
@@ -270,22 +271,39 @@ input, textarea, select { font: inherit; color: inherit; }
 .ep-cursor line { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 2; }
 .ep-cursor circle { stroke: #fff; stroke-width: 2.5; }
 
-/* Scrub position on the map */
-.scrub-marker { display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-.scrub-dot {
-  width: 18px; height: 18px; border-radius: 50%; background: var(--track-color, #e8590c);
+/* Scrub and reference markers on the map */
+.path-marker { display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.marker-dot {
+  width: 18px; height: 18px; border-radius: 50%; background: var(--path-color, #e8590c);
   border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.35);
 }
-.scrub-label {
+.ref-marker .marker-dot { width: 16px; height: 16px; background: #1d2b24; border-color: #ffd43b; }
+.marker-label {
   margin-bottom: 6px; padding: 3px 8px; border-radius: 6px; background: rgba(29, 43, 36, 0.9); color: #fff;
   font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.scrub-label[hidden] { display: none; }
+.ref-marker .marker-label { background: #ffd43b; color: #1d2b24; }
+.marker-label[hidden] { display: none; }
+.scrub-marker { z-index: 2; }
+
+/* Reference point and the stretch to the scrubber, on the profile */
+.ep-band { fill: #ffd43b; opacity: 0.28; }
+.ep-ref line { stroke: #1d2b24; stroke-width: 1.5; }
+.ep-ref circle { fill: #1d2b24; stroke: #ffd43b; stroke-width: 2.5; }
+.ref-chip {
+  display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 6px 4px 10px; border: 0;
+  border-radius: 999px; background: #ffd43b; color: #1d2b24; font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.ref-chip:hover { background: #fcc419; }
+.ref-chip .short { display: none; }
+.ep-source { position: absolute; top: 0; right: 16px; font-size: 11px; color: var(--text-muted); pointer-events: none; }
 
 @media (max-width: 720px) {
   .bottom-panel { height: 190px; }
   .ep-header { flex-wrap: wrap; gap: 4px 12px; padding-top: 4px; }
-  .ep-title, .ep-hint { display: none; }
-  .ep-readout { gap: 12px; order: 2; flex-basis: 100%; }
+  .ep-title, .ep-hint:not(.show) { display: none; }
+  .ep-readout { gap: 10px; order: 2; flex-basis: 100%; }
+  .ref-chip .long { display: none; }
+  .ref-chip .short { display: inline; }
   .ep-controls { margin-left: auto; }
 }

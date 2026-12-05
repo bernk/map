@@ -2,9 +2,8 @@ import { DEM_TILES } from './basemaps';
 
 /**
  * Samples elevation from Terrarium DEM tiles, independent of what the map is rendering.
- * Used for the cursor readout now, and later for routes that lack elevation data.
+ * Used for the cursor readout and to fill in paths that lack elevation data.
  */
-const SAMPLE_ZOOM = 12;
 const cache = new Map<string, Promise<ImageData | null>>();
 
 function loadTile(z: number, x: number, y: number): Promise<ImageData | null> {
@@ -31,9 +30,11 @@ function loadTile(z: number, x: number, y: number): Promise<ImageData | null> {
   return p;
 }
 
-/** Elevation in meters at a point, or null if unavailable. */
-export async function elevationAt(lat: number, lon: number): Promise<number | null> {
-  const z = SAMPLE_ZOOM;
+/**
+ * Elevation in meters at a point, or null if unavailable. Higher zooms are more detailed
+ * (z12 ≈ 25–38 m pixels, z14 ≈ 6–10 m) but need more tiles for the same area.
+ */
+export async function elevationAt(lat: number, lon: number, z = 12): Promise<number | null> {
   const n = 2 ** z;
   const fx = ((lon + 180) / 360) * n;
   const latRad = (lat * Math.PI) / 180;

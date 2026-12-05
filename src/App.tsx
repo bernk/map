@@ -5,7 +5,7 @@ import { Sidebar } from './sidebar/Sidebar';
 import { DropZone } from './import/DropZone';
 import { Toasts } from './ui/Toasts';
 import { useSettings } from './model/settings';
-import { LAYER_ORDER, OBJECT_MODULES } from './objects/registry';
+import { LAYER_ORDER, MAP_OVERLAYS, OBJECT_MODULES } from './objects/registry';
 import { MapSelection } from './map/MapSelection';
 import { BottomPanel } from './BottomPanel';
 
@@ -28,6 +28,9 @@ export default function App() {
               const Layer = OBJECT_MODULES[t].MapLayer;
               return Layer ? <Layer key={t} /> : null;
             })}
+            {MAP_OVERLAYS.map((Overlay, i) => (
+              <Overlay key={i} />
+            ))}
             <MapSelection />
           </MapView>
           <BottomPanel />

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { X } from 'lucide-react';
-import type { Track } from '../../model/types';
+import type { PathObject } from '../../model/types';
 import { useSettings } from '../../model/settings';
 import {
   distFactor,
@@ -14,26 +14,42 @@ import {
   formatElevation,
   formatSpeed,
 } from '../../model/format';
-import { speedAt, trackProfile } from './profile';
-import { useScrub } from './scrub';
+import { speedAt, stretchStats } from './profile';
+import { useCursor, usePathCursor } from './cursor';
+import { usePathProfile } from './terrain';
 
 const M = { l: 52, r: 16, t: 12, b: 24 };
 type Axis = 'distance' | 'time';
+/** Pointer travel (px) that turns a touch from a tap (set reference) into a drag (scrub). */
+const TAP_SLOP = 6;
 
-/** Bottom panel: elevation profile that doubles as a scrubber along the track. */
-export function ElevationPanel({ obj }: { obj: Track }) {
-  const { points, hasEle, hasTime, stats } = trackProfile(obj);
+/**
+ * Bottom panel: elevation profile that doubles as a scrubber along the path.
+ * Clicking (or tapping) sets a reference point; the readout then measures from it to the scrubber.
+ */
+export function ElevationPanel({ obj }: { obj: PathObject }) {
+  const profile = usePathProfile(obj);
+  const { points, hasEle, hasTime, stats, eleSource } = profile;
   const units = useSettings((s) => s.units);
   const setSettings = useSettings((s) => s.set);
   const [axisPref, setAxis] = useState<Axis>('distance');
   const axis: Axis = hasTime ? axisPref : 'distance';
-  const scrub = useScrub();
-  const index = scrub.objectId === obj.id ? scrub.index : null;
+  const { index, refIndex } = usePathCursor(points);
   const [box, size] = useSize<HTMLDivElement>();
+  // Focus ring only for keyboard use; browsers otherwise draw one on every click or tap of the slider.
+  const [keyboard, setKeyboard] = useState(false);
   const gradientId = useId();
+  const press = useRef<{ x: number; dragging: boolean } | null>(null);
 
-  // Leaving this track clears the scrub position.
-  useEffect(() => () => useScrub.getState().clear(), [obj.id]);
+  // Esc clears the reference point (unless typing in a field).
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === 'Escape' && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) useCursor.getState().clearRef();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // x values in display units: miles/km, or hours since start. Kept monotonic for binary search.
   const xs = useMemo(() => {
@@ -64,7 +80,7 @@ export function ElevationPanel({ obj }: { obj: Track }) {
 
   const yScale = useMemo(() => {
     let lo = Math.min(...ys), hi = Math.max(...ys);
-    const minSpan = units === 'imperial' ? 100 : 30; // keep flat tracks from looking dramatic
+    const minSpan = units === 'imperial' ? 100 : 30; // keep flat paths from looking dramatic
     if (hi - lo < minSpan) {
       const mid = (hi + lo) / 2;
       lo = mid - minSpan / 2;
@@ -92,27 +108,49 @@ export function ElevationPanel({ obj }: { obj: Track }) {
   const yTicks = range(yScale.lo, yScale.hi, yScale.step);
   const xTicks = axis === 'distance' ? range(0, xMax, niceStep(xMax / Math.max(2, Math.floor(w / 90)))) : timeTicks(xMax, w);
 
-  const scrubTo = (clientX: number, rect: DOMRect) => {
-    const x = ((clientX - rect.left - M.l) / w) * xMax;
-    useScrub.getState().set(obj.id, nearest(xs, x), 'chart');
+  const indexAt = (clientX: number, el: Element) => {
+    const rect = el.getBoundingClientRect();
+    return nearest(xs, ((clientX - rect.left - M.l) / w) * xMax);
   };
-  const onPointer = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId);
-    // Mouse scrubs on hover; touch and pen scrub while pressed.
-    if (e.pointerType === 'mouse' || e.buttons) scrubTo(e.clientX, e.currentTarget.getBoundingClientRect());
+  const cursor = useCursor.getState;
+
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    setKeyboard(false);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    press.current = { x: e.clientX, dragging: false };
+  };
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    const p = press.current;
+    if (p && !p.dragging && Math.abs(e.clientX - p.x) > TAP_SLOP) p.dragging = true;
+    // Mouse scrubs on hover; touch and pen scrub only once a press becomes a drag.
+    if (e.pointerType === 'mouse' || p?.dragging) cursor().scrub(points, indexAt(e.clientX, e.currentTarget), 'chart');
+  };
+  const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
+    const p = press.current;
+    press.current = null;
+    if (p && !p.dragging) cursor().setRef(points, indexAt(e.clientX, e.currentTarget));
   };
   const onKey = (e: KeyboardEvent) => {
+    setKeyboard(true);
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (index !== null) cursor().setRef(points, index);
+      return;
+    }
     const step = Math.max(1, Math.round(points.length / 200)) * (e.shiftKey ? 10 : 1);
     const cur = index ?? -1;
     const next =
       e.key === 'ArrowRight' ? cur + step : e.key === 'ArrowLeft' ? cur - step : e.key === 'Home' ? 0 : e.key === 'End' ? points.length - 1 : null;
     if (next === null) return;
     e.preventDefault();
-    useScrub.getState().set(obj.id, Math.max(0, Math.min(points.length - 1, next)), 'chart');
+    cursor().scrub(points, Math.max(0, Math.min(points.length - 1, next)), 'chart');
   };
 
   const pt = index !== null ? points[index] : undefined;
   const speed = index !== null && hasTime ? speedAt(points, index) : undefined;
+  const stretch = refIndex !== null && index !== null ? stretchStats(profile, refIndex, index) : undefined;
+  const bandL = refIndex !== null && index !== null ? sx(xs[Math.min(refIndex, index)]) : 0;
+  const bandR = refIndex !== null && index !== null ? sx(xs[Math.max(refIndex, index)]) : 0;
 
   return (
     <section className="bottom-panel elevation-panel" aria-label={`Elevation profile for ${obj.name}`}>
@@ -122,7 +160,24 @@ export function ElevationPanel({ obj }: { obj: Track }) {
           <strong>{obj.name}</strong>
         </div>
         <dl className="ep-readout">
-          {pt ? (
+          {refIndex !== null ? (
+            <>
+              <button className="ref-chip" onClick={() => cursor().clearRef()} title="Clear reference point (Esc)">
+                <span className="long">From reference</span>
+                <span className="short">Ref</span> <X size={13} />
+              </button>
+              {stretch ? (
+                <>
+                  <Stat label="Distance" value={formatDistance(stretch.distance, units)} />
+                  {stretch.gain !== undefined && <Stat label="Gain" value={formatElevation(stretch.gain, units)} />}
+                  {stretch.loss !== undefined && <Stat label="Loss" value={formatElevation(stretch.loss, units)} />}
+                  {stretch.time !== undefined && <Stat label="Time" value={formatElapsed(stretch.time)} />}
+                </>
+              ) : (
+                <span className="ep-hint show">Move along the path to measure</span>
+              )}
+            </>
+          ) : pt ? (
             <>
               <Stat label="Distance" value={formatDistance(pt.dist, units)} />
               {pt.ele !== undefined && <Stat label="Elevation" value={formatElevation(pt.ele, units)} />}
@@ -138,7 +193,7 @@ export function ElevationPanel({ obj }: { obj: Track }) {
               {stats.gain !== undefined && <Stat label="Gain" value={formatElevation(stats.gain, units)} />}
               {stats.maxEle !== undefined && <Stat label="High point" value={formatElevation(stats.maxEle, units)} />}
               {stats.totalTime !== undefined && <Stat label="Time" value={formatDuration(stats.totalTime)} />}
-              <span className="ep-hint">Hover or drag along the profile</span>
+              <span className="ep-hint">Hover to scrub · click to set a reference point</span>
             </>
           )}
         </dl>
@@ -158,20 +213,23 @@ export function ElevationPanel({ obj }: { obj: Track }) {
         </div>
       </header>
 
-      <div className="ep-chart" ref={box}>
+      <div className={`ep-chart ${keyboard ? 'keyboard' : ''}`} ref={box}>
+        {eleSource === 'terrain' && <span className="ep-source">Elevation from terrain data</span>}
         {size.w > 0 && (
           <svg
             width={size.w}
             height={size.h}
             tabIndex={0}
             role="slider"
-            aria-label="Position along track"
+            aria-label="Position along path. Enter sets a reference point."
             aria-valuemin={0}
             aria-valuemax={points.length - 1}
             aria-valuenow={index ?? 0}
             aria-valuetext={pt ? formatDistance(pt.dist, units) : undefined}
-            onPointerDown={onPointer}
-            onPointerMove={onPointer}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => (press.current = null)}
             onKeyDown={onKey}
           >
             <defs>
@@ -198,12 +256,19 @@ export function ElevationPanel({ obj }: { obj: Track }) {
                 {axis === 'distance' ? `${+v.toFixed(2)} ${i === 0 ? '' : distUnit(units)}` : formatHours(v)}
               </text>
             ))}
+            {bandR > bandL && <rect className="ep-band" x={bandL} y={M.t} width={bandR - bandL} height={h} />}
             {paths && hasEle && <path d={paths.area} fill={`url(#${gradientId})`} />}
             {paths && <path d={paths.line} fill="none" stroke={obj.color} strokeWidth={2} strokeLinejoin="round" />}
             {!hasEle && (
               <text className="ep-empty" x={M.l + w / 2} y={M.t + h / 2 - 14} textAnchor="middle">
-                This track has no elevation data
+                {eleSource === 'loading' ? 'Loading elevation from terrain data…' : 'No elevation data for this path'}
               </text>
+            )}
+            {refIndex !== null && (
+              <g className="ep-ref">
+                <line x1={sx(xs[refIndex])} x2={sx(xs[refIndex])} y1={M.t} y2={M.t + h} />
+                <circle cx={sx(xs[refIndex])} cy={sy(ys[refIndex])} r={5} />
+              </g>
             )}
             {pt && (
               <g className="ep-cursor">
