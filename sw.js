@@ -1,6 +1,6 @@
 /* Waymark service worker. Generated into the build by build/serviceWorker.ts; not used in development. */
-const VERSION = '905fa8e82a40';
-const PRECACHE = ["./assets/geojson.worker-q_jaxskT.js","./assets/index-BpNEYEXL.js","./assets/index-Co58Tm7N.css","./assets/maplibre-gl-worker-BIfDCW5g.mjs","./favicon.svg","./index.html"];
+const VERSION = '44e3fae13812';
+const PRECACHE = ["./assets/geojson.worker-q_jaxskT.js","./assets/index-B44TcroV.js","./assets/index-Co58Tm7N.css","./assets/maplibre-gl-worker-BIfDCW5g.mjs","./favicon.svg","./index.html"];
 const CACHE = `waymark-app-${VERSION}`;
 const INDEX = new URL('./index.html', self.registration.scope).href;
 
