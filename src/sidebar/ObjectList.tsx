@@ -7,7 +7,7 @@ import { useSettings, type ListSort, type Units } from '../model/settings';
 import { filterActive, useFilter } from '../model/filter';
 import { useVisibility } from '../model/visibility';
 import { selectingNow, useSelection } from '../model/selection';
-import { isPath, OBJECT_TYPES, TYPE_LABELS, type MapObject, type ObjectType, type Tag } from '../model/types';
+import { isPath, OBJECT_TYPES, TYPE_LABELS, type MapObject, type ObjectType } from '../model/types';
 import { moduleFor, OBJECT_MODULES } from '../objects/registry';
 import { acceptAttribute } from '../import/importers';
 import { useImportFiles } from '../import/useImportFiles';
@@ -41,8 +41,7 @@ type Row =
 /** The list's item ids in display order, for Shift-click ranges. */
 let currentOrder: string[] = [];
 /** Ids of everything the list shows (collapsed groups included), for "Select all". */
-let currentMatches: string[] = [];
-export const listedIds = () => currentMatches;
+export const useListed = create<{ ids: string[] }>()(() => ({ ids: [] }));
 
 /** The map's bounds while "only in map view" is on. */
 function useViewBounds(enabled: boolean): LngLatBounds | null {
@@ -115,7 +114,8 @@ export function ObjectList() {
     return out;
   }, [groups, collapsed, filtered, hiddenCount]);
   currentOrder = useMemo(() => rows.flatMap((r) => (r.kind === 'item' ? [r.obj.id] : [])), [rows]);
-  currentMatches = useMemo(() => groups.flatMap((g) => g.items.map((o) => o.id)), [groups]);
+  const matches = useMemo(() => groups.flatMap((g) => g.items.map((o) => o.id)), [groups]);
+  useEffect(() => useListed.setState({ ids: matches }), [matches]);
 
   const heights = useMemo(() => rows.map((r) => (r.kind === 'header' ? HEADER_H : r.kind === 'footer' ? FOOTER_H : ROW_H)), [rows]);
   const { total, first, last, offsetOf } = useVirtualRows(scroller, heights);
@@ -237,7 +237,7 @@ export function ObjectList() {
                   filtered={row.filtered}
                   checked={selectedIds.has(o.id)}
                   tagText={o.tags.length ? o.tags.map((t) => tagNames.get(t)).filter(Boolean).join(', ') : ''}
-                  tags={row.filtered ? tags : undefined}
+                  reason={row.filtered ? describeReasons(o, filtered.get(o.id), tags, units)[0] : undefined}
                 />
               );
             }
@@ -282,7 +282,7 @@ const ObjectRow = memo(function ObjectRow({
   filtered,
   checked,
   tagText,
-  tags,
+  reason,
 }: {
   obj: MapObject;
   units: Units;
@@ -290,17 +290,15 @@ const ObjectRow = memo(function ObjectRow({
   filtered: boolean;
   checked: boolean;
   tagText: string;
-  /** Given for filtered rows, to explain why they're hidden. */
-  tags?: Tag[];
+  /** Why the filter hides it (for filtered rows). */
+  reason?: string;
 }) {
   const { select, setVisible } = useObjects.getState();
   const map = useMap();
   const mod = moduleFor(obj);
   const Icon = mod.icon;
   const shown = obj.visible && !filtered;
-  const summary = filtered
-    ? describeReasons(obj, useVisibility.getState().filtered.get(obj.id), tags ?? [], units)[0]
-    : [mod.summary?.(obj, units) ?? obj.sourceFile ?? '', tagText].filter(Boolean).join(' · ');
+  const summary = filtered ? reason : [mod.summary?.(obj, units) ?? obj.sourceFile ?? '', tagText].filter(Boolean).join(' · ');
 
   const open = () => {
     select(obj.id);

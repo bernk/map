@@ -9,7 +9,7 @@ import { Dropdown } from '../ui/Dropdown';
 import { toast } from '../ui/toasts';
 import { undoEntry } from '../ui/undo';
 import { TagChip, TagInput } from './TagPicker';
-import { listedIds } from './ObjectList';
+import { useListed } from './ObjectList';
 import { ExportMenu } from './ExportMenu';
 
 /** Actions on the multi-selection; each is one undo step. */
@@ -24,7 +24,7 @@ export function BatchBar() {
   const sel = useSelection.getState();
   const idList = () => selected.map((o) => o.id);
   const what = n === 1 ? `“${selected[0].name}”` : `${n.toLocaleString()} items`;
-  const listed = listedIds();
+  const listed = useListed((s) => s.ids);
 
   // Escape leaves selection mode (unless it's closing something else first, like a menu or a field).
   useEffect(() => {

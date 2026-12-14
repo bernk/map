@@ -127,6 +127,18 @@ load path previews separately from the rest, so the list appears before the map 
 
 Done when: the owner's full Gaia library imports, and the quality bar holds on the 10× library.
 
+**Status (December 2026): built; waiting on a real Gaia export.** Everything above is in place (see the README for
+how each works). On the 10× library, now with 40 tags: hiding a tag, showing only one, hiding a type or resetting the
+filter takes 20–50 ms of main-thread work; tagging 1,000 items takes about 16 ms; selecting all 18,800 items (and
+highlighting them on the map) about 13 ms; importing 300 GPX files about 8 s, with the page responsive throughout
+(longest task about 0.2 s, when the batch is added). The open question is the import of the owner's Gaia library:
+Gaia's help pages couldn't be read from the build environment, so the importer reads the formats Gaia exports in
+(GPX, KML, GeoJSON, and zips of them, with folders as tags) without having been checked against a real export.
+
+Possible improvements: parse files in a worker (the browser's XML parser is most of an import's time and runs on the
+main thread, between which the page stays responsive); load path previews separately from the rest of the library so
+the list appears sooner.
+
 ### Phase 2: Object features
 
 - Photos become waypoints from their GPS metadata (including iPhone HEIC photos), with thumbnails on the map.
