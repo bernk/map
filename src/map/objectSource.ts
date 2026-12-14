@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { AddLayerObject, FilterSpecification, GeoJSONSource, GeoJSONSourceDiff, Map as MLMap } from 'maplibre-gl';
 import type { Feature, Geometry } from 'geojson';
+import { useSelection } from '../model/selection';
 
 /**
  * One object drawn on the map. Geometry is compared by identity (it never changes in place): a path's
@@ -130,3 +131,18 @@ export const VISIBLE: FilterSpecification = ['==', ['get', 'visible'], true];
 
 /** Line casings etc. widen when an object is selected. */
 export const whenSelected = <T,>(yes: T, no: T) => ['case', ['==', ['get', 'selected'], true], yes, no] as unknown as T;
+
+/** Highlight color for the multi-selection. */
+export const SELECTION_COLOR = '#ffd43b';
+
+/** Filter matching nothing; selection layers start with it. */
+export const NOTHING: FilterSpecification = ['==', ['get', 'id'], ''];
+
+/** Keeps a selection-highlight layer's filter on the multi-selected objects. */
+export function useSelectionFilter(map: MLMap, layerId: string) {
+  const ids = useSelection((s) => s.ids);
+  useEffect(() => {
+    if (!map.getLayer(layerId)) return;
+    map.setFilter(layerId, ids.size ? (['all', VISIBLE, ['in', ['get', 'id'], ['literal', [...ids]]]] as FilterSpecification) : NOTHING);
+  }, [map, layerId, ids]);
+}

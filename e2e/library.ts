@@ -5,7 +5,11 @@
  *
  * Deterministic (seeded), spread over a ~300 km region so a regional view shows a lot at once. Tracks are
  * random walks with GPS-like noise, a point every ~5 s / ~5 m, 300–6,000 points each (about 5 million in all).
+ *
+ * 40 tags, used unevenly as real tags are (a few on thousands of items, most on a few hundred): each item
+ * gets up to three, and about a fifth get none.
  */
+export const TAG_COUNT = 40;
 export const LIBRARY_10X = { waypoints: 15_000, tracks: 3_000, routes: 800 };
 
 export async function generateLibrary(
@@ -14,7 +18,9 @@ export async function generateLibrary(
 ) {
   return page.evaluate(async (counts) => {
     type P = { lat: number; lon: number; ele?: number; time?: number };
-    const w = window as unknown as { waymark: { useObjects: { getState(): { addObjects(o: unknown[], label?: string): unknown[] } }; flushWrites(): Promise<void> } };
+    const w = window as unknown as {
+      waymark: { useObjects: { getState(): { addObjects(o: unknown[], label?: string): unknown[]; createTag(name: string): { id: string } } }; flushWrites(): Promise<void> };
+    };
     let seed = 42;
     const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
     const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
@@ -44,6 +50,12 @@ export async function generateLibrary(
     }
 
     const t0 = performance.now();
+    const tagIds = Array.from({ length: 40 }, (_, i) => w.waymark.useObjects.getState().createTag(`Tag ${i + 1}`).id);
+    const tags = () => {
+      const n = rnd() < 0.2 ? 0 : 1 + Math.floor(rnd() * 3);
+      // Skewed: low-numbered tags are much more common.
+      return [...new Set(Array.from({ length: n }, () => tagIds[Math.floor(tagIds.length * rnd() ** 2.5)]))];
+    };
     const BATCH = 100;
     for (let i = 0; i < counts.tracks; i += BATCH) {
       const batch = [];
@@ -52,18 +64,18 @@ export async function generateLibrary(
         const n = Math.round(300 + 5700 * rnd() ** 2.2);
         const pts = walk(n, { timed: true, ele: true, step: 5, noise: 3 });
         const segments = rnd() < 0.1 ? [pts.slice(0, n >> 1), pts.slice(n >> 1)] : [pts];
-        batch.push({ type: 'track', name: `Track ${j + 1}`, segments, sourceFile: `track-${j + 1}.gpx` });
+        batch.push({ type: 'track', name: `Track ${j + 1}`, segments, sourceFile: `track-${j + 1}.gpx`, tags: tags() });
       }
       w.waymark.useObjects.getState().addObjects(batch);
       await w.waymark.flushWrites();
     }
     const routes = [];
     for (let j = 0; j < counts.routes; j++) {
-      routes.push({ type: 'route', name: `Route ${j + 1}`, segments: [walk(30 + Math.floor(rnd() * 270), { timed: false, ele: false, step: 60, noise: 0 })] });
+      routes.push({ type: 'route', name: `Route ${j + 1}`, tags: tags(), segments: [walk(30 + Math.floor(rnd() * 270), { timed: false, ele: false, step: 60, noise: 0 })] });
     }
     w.waymark.useObjects.getState().addObjects(routes);
     const waypoints = [];
-    for (let j = 0; j < counts.waypoints; j++) waypoints.push({ type: 'waypoint', name: `Waypoint ${j + 1}`, ...start(), ele: Math.round(rnd() * 2500) });
+    for (let j = 0; j < counts.waypoints; j++) waypoints.push({ type: 'waypoint', name: `Waypoint ${j + 1}`, ...start(), ele: Math.round(rnd() * 2500), tags: tags() });
     w.waymark.useObjects.getState().addObjects(waypoints);
     await w.waymark.flushWrites();
     return Math.round(performance.now() - t0);

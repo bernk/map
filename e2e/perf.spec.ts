@@ -63,6 +63,38 @@ test('quality bar on the 10× library', async ({ app, page }) => {
     s.setVisible(s.objects.slice(-1000).map((o) => o.id), false);
   });
   await interact('batch: undo', () => (window as unknown as { waymark: { history: { undo(): void } } }).waymark.history.undo());
+
+  // Tags and the filter (Phase 1). "Tag 1" is the most used tag, on about a fifth of the library.
+  type W = { waymark: { useFilter: { getState(): { setTag(id: string, s?: string): void; set(p: object): void; clear(): void } }; useObjects: { getState(): { tags: { id: string; name: string }[]; objects: { id: string }[]; editTags(ids: string[], e: object): void } }; useSelection: { getState(): { set(ids: string[]): void; clear(): void } } } };
+  await interact('filter: hide the most used tag', () => {
+    const w = (window as unknown as W).waymark;
+    w.useFilter.getState().setTag(w.useObjects.getState().tags.find((t) => t.name === 'Tag 1')!.id, 'hidden');
+  });
+  await interact('filter: show only one tag', () => {
+    const w = (window as unknown as W).waymark;
+    w.useFilter.getState().clear();
+    w.useFilter.getState().setTag(w.useObjects.getState().tags.find((t) => t.name === 'Tag 5')!.id, 'shown');
+  });
+  await interact('filter: hide all waypoints', () => (window as unknown as W).waymark.useFilter.getState().set({ hiddenTypes: ['waypoint'] }));
+  await interact('filter: reset', () => (window as unknown as W).waymark.useFilter.getState().clear());
+  {
+    // Budgeted at 300 ms (docs/PLAN.md): a batch edit of 1,000 items.
+    const { work } = await measure(page, () => {
+      const s = (window as unknown as W).waymark.useObjects.getState();
+      s.editTags(s.objects.slice(0, 1000).map((o) => o.id), { addNames: ['Batch tag'] });
+    });
+    report('batch: tag 1,000 items: work', work, 300);
+  }
+  await interact('batch: select 1,000 items (highlighted on the map)', () => {
+    const w = (window as unknown as W).waymark;
+    w.useSelection.getState().set(w.useObjects.getState().objects.slice(2000, 3000).map((o) => o.id));
+  });
+  await interact('batch: select everything', () => {
+    const w = (window as unknown as W).waymark;
+    w.useSelection.getState().set(w.useObjects.getState().objects.map((o) => o.id));
+  });
+  await interact('batch: select none', () => (window as unknown as W).waymark.useSelection.getState().clear());
+
   await interact('search the list', () => {
     const input = document.querySelector<HTMLInputElement>('.search input')!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Track 29');
@@ -109,6 +141,43 @@ test('quality bar on the 10× library', async ({ app, page }) => {
     return times.sort((a, b) => a - b)[Math.floor(0.95 * times.length)];
   }, box);
   report(`scrub a ${longest.summary!.pointCount.toLocaleString()}-point track: work per move (p95)`, scrub, 1000 / 60);
+
+  // Import 300 GPX files (docs/PLAN.md: under 15 s, with the page staying responsive). Generated in the
+  // page: tracks of 600–3,000 points, as from a GPS app.
+  await app.backToList();
+  const imp = await page.evaluate(async () => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    const files: File[] = [];
+    for (let f = 0; f < 300; f++) {
+      const n = 600 + Math.floor(rnd() * 2400);
+      let lat = 47 + rnd(), lon = -122 + rnd(), ele = 500 + rnd() * 1000, t = Date.UTC(2020, 0, 1) + f * 86_400_000;
+      const pts: string[] = [];
+      for (let i = 0; i < n; i++) {
+        lat += (rnd() - 0.5) * 1e-4;
+        lon += (rnd() - 0.5) * 1e-4;
+        ele += (rnd() - 0.5) * 2;
+        t += 5000;
+        pts.push(`<trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"><ele>${ele.toFixed(1)}</ele><time>${new Date(t).toISOString()}</time></trkpt>`);
+      }
+      const gpx = `<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Imported ${f}</name><trkseg>${pts.join('')}</trkseg></trk></gpx>`;
+      files.push(new File([gpx], `imported-${f}.gpx`));
+    }
+    // Let the task that generated the files end first, or it would count as a long task of the import.
+    await new Promise((r) => setTimeout(r, 100));
+    const tasks: number[] = [];
+    const obs = new PerformanceObserver((list) => list.getEntries().forEach((e) => tasks.push(e.duration)));
+    obs.observe({ type: 'longtask' });
+    const t0 = performance.now();
+    const added = await (window as unknown as { waymark: { importFiles(f: File[]): Promise<unknown[]> } }).waymark.importFiles(files);
+    const total = performance.now() - t0;
+    await new Promise((r) => setTimeout(r, 300));
+    obs.disconnect();
+    return { total, added: added.length, longest: Math.max(0, ...tasks) };
+  });
+  expect(imp.added).toBe(300);
+  report('import 300 GPX files', imp.total, 15_000);
+  report('import 300 GPX files: longest task', imp.longest);
 
   test.info().annotations.push({ type: 'results', description: results.join('\n') });
   console.log(`\nQuality bar, 10× library\n${results.join('\n')}\n`);

@@ -9,10 +9,10 @@ import { request, transactionDone } from './idb';
  * - `objects`: one record per waypoint, track or route, holding everything but a path's full points.
  *   Deleted objects stay as records with `deletedAt` set, so deletes can sync and be recovered.
  * - `paths`: each path's full points, encoded by column (see EncodedSegment). Loaded only when needed.
- * - `tags`: tag records.
+ * - `tags`: tag records. Deleted tags stay with `deletedAt` set, like objects.
  * - `meta`: small key/value settings for the database itself (e.g. which migrations have run), plus:
- *   - `counter`: bumped in the same transaction as every write to `objects`. **Anything that writes
- *     `objects` must bump it** (or delete the snapshot).
+ *   - `counter`: bumped in the same transaction as every write to `objects` or `tags`. **Anything that
+ *     writes them must bump it** (or delete the snapshot).
  *   - `snapshot`: the whole live library in one record, with the counter it reflects. Reading one record
  *     is ~10× faster than reading thousands, so startup uses it when its counter is current, and reads the
  *     object records otherwise. It's rewritten when the app is idle or hidden.
@@ -29,6 +29,7 @@ export const DB_NAME = 'waymark';
 const DB_VERSION = 2;
 
 export type ObjectRecord = MapObject & { deletedAt?: number };
+export type TagRecord = Tag & { deletedAt?: number };
 interface Snapshot {
   counter: number;
   objects: MapObject[];
@@ -62,7 +63,7 @@ export type SaveStatus = { state: 'saved' } | { state: 'saving' } | { state: 'er
 
 export interface LibraryEvents {
   /** Another tab changed these records. */
-  onRemoteChange?: (objects: ObjectRecord[]) => void;
+  onRemoteChange?: (objects: ObjectRecord[], tags: TagRecord[]) => void;
   /** Save state changed (e.g. a write failed, or succeeded after failing). */
   onSaveStatus?: (status: SaveStatus) => void;
   /** A newer version of the app wants to upgrade the database; this tab has closed its connection. */
@@ -74,6 +75,7 @@ const RETRY_DELAYS = [500, 2000, 5000, 15000];
 export class Library {
   private pendingObjects = new Map<string, ObjectRecord>();
   private pendingPaths = new Map<string, PathRecord>();
+  private pendingTags = new Map<string, TagRecord>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private flushing: Promise<void> | null = null;
   private failures = 0;
@@ -120,11 +122,12 @@ export class Library {
     if (snapshot && snapshot.counter === this.counter) {
       return { objects: snapshot.objects, tags: snapshot.tags, fromSnapshot: true };
     }
-    const [records, tags] = await Promise.all([
+    const [records, tagRecords] = await Promise.all([
       request(tx.objectStore('objects').getAll() as IDBRequest<ObjectRecord[]>),
-      request(tx.objectStore('tags').getAll() as IDBRequest<Tag[]>),
+      request(tx.objectStore('tags').getAll() as IDBRequest<TagRecord[]>),
     ]);
     const objects = records.filter((r) => r.deletedAt === undefined).sort(byCreation);
+    const tags = tagRecords.filter((r) => r.deletedAt === undefined).sort(byCreation);
     return { objects, tags, fromSnapshot: false };
   }
 
@@ -157,15 +160,29 @@ export class Library {
     return rec && decodeSegments(rec.segments);
   }
 
-  /** Queue object records (and, for new paths, their points) to be written. */
-  write(objects: ObjectRecord[], paths: { id: string; segments: Segments }[] = []) {
+  /** Several paths' points in one transaction (e.g. for an export); missing ones are left out. */
+  async loadManyPoints(ids: string[]): Promise<Map<string, Segments>> {
+    const ps = this.db.transaction('paths').objectStore('paths');
+    const recs = await Promise.all(ids.map((id) => request(ps.get(id) as IDBRequest<PathRecord | undefined>)));
+    const out = new Map<string, Segments>();
+    for (const r of recs) if (r) out.set(r.id, decodeSegments(r.segments));
+    return out;
+  }
+
+  /** Queue records (and, for new paths, their points) to be written. */
+  write(objects: ObjectRecord[], paths: { id: string; segments: Segments }[] = [], tags: TagRecord[] = []) {
     for (const o of objects) this.pendingObjects.set(o.id, o);
     for (const p of paths) this.pendingPaths.set(p.id, { id: p.id, segments: encodeSegments(p.segments) });
+    for (const t of tags) this.pendingTags.set(t.id, t);
     this.schedule(0);
   }
 
+  private get pendingCount() {
+    return this.pendingObjects.size + this.pendingPaths.size + this.pendingTags.size;
+  }
+
   get hasPendingWrites() {
-    return this.pendingObjects.size > 0 || this.pendingPaths.size > 0 || this.flushing !== null;
+    return this.pendingCount > 0 || this.flushing !== null;
   }
 
   /** Writes everything queued now. Resolves once it's committed (or rejects if the write failed). */
@@ -179,22 +196,26 @@ export class Library {
       await this.flushing.catch(() => {});
       return this.flush();
     }
-    if (this.closed || (this.pendingObjects.size === 0 && this.pendingPaths.size === 0)) return;
+    if (this.closed || this.pendingCount === 0) return;
 
     const objects = [...this.pendingObjects.values()];
     const paths = [...this.pendingPaths.values()];
+    const tags = [...this.pendingTags.values()];
     this.pendingObjects.clear();
     this.pendingPaths.clear();
+    this.pendingTags.clear();
     this.events.onSaveStatus?.({ state: 'saving' });
 
     let counter = 0;
     this.flushing = (async () => {
-      const tx = this.db.transaction(['objects', 'paths', 'meta'], 'readwrite');
+      const tx = this.db.transaction(['objects', 'paths', 'tags', 'meta'], 'readwrite');
       const done = transactionDone(tx);
       const os = tx.objectStore('objects'), ps = tx.objectStore('paths'), meta = tx.objectStore('meta');
       // Points first: an object record is never committed without them (it's one transaction anyway).
       for (const p of paths) ps.put(p);
       for (const o of objects) os.put(o);
+      const ts = tx.objectStore('tags');
+      for (const t of tags) ts.put(t);
       counter = ((await request(meta.get('counter') as IDBRequest<number | undefined>)) ?? 0) + 1;
       meta.put(counter, 'counter');
       tx.commit?.();
@@ -208,11 +229,12 @@ export class Library {
       if (counter === this.counter + 1) this.counter = counter;
       this.failures = 0;
       this.events.onSaveStatus?.({ state: 'saved' });
-      this.channel?.postMessage({ ids: objects.map((o) => o.id), counter });
+      this.channel?.postMessage({ ids: objects.map((o) => o.id), tagIds: tags.map((t) => t.id), counter });
     } catch (err) {
       // Put the failed records back, unless they've been superseded meanwhile, and try again later.
       for (const o of objects) if (!this.pendingObjects.has(o.id)) this.pendingObjects.set(o.id, o);
       for (const p of paths) if (!this.pendingPaths.has(p.id)) this.pendingPaths.set(p.id, p);
+      for (const t of tags) if (!this.pendingTags.has(t.id)) this.pendingTags.set(t.id, t);
       const error = err instanceof Error ? err : new Error(String(err));
       this.events.onSaveStatus?.({ state: 'error', error });
       this.schedule(RETRY_DELAYS[Math.min(this.failures++, RETRY_DELAYS.length - 1)]);
@@ -230,15 +252,19 @@ export class Library {
     }, delay);
   }
 
-  private async receive(msg: { ids?: string[]; counter?: number }) {
-    if (!msg?.ids?.length || this.closed) return;
-    const tx = this.db.transaction(['objects', 'meta']);
-    const os = tx.objectStore('objects');
-    const [records, counter] = await Promise.all([
-      Promise.all(msg.ids.map((id) => request(os.get(id) as IDBRequest<ObjectRecord | undefined>))),
+  private async receive(msg: { ids?: string[]; tagIds?: string[]; counter?: number }) {
+    if (!(msg?.ids?.length || msg?.tagIds?.length) || this.closed) return;
+    const tx = this.db.transaction(['objects', 'tags', 'meta']);
+    const os = tx.objectStore('objects'), ts = tx.objectStore('tags');
+    const [records, tagRecords, counter] = await Promise.all([
+      Promise.all((msg.ids ?? []).map((id) => request(os.get(id) as IDBRequest<ObjectRecord | undefined>))),
+      Promise.all((msg.tagIds ?? []).map((id) => request(ts.get(id) as IDBRequest<TagRecord | undefined>))),
       request(tx.objectStore('meta').get('counter') as IDBRequest<number | undefined>),
     ]);
-    this.events.onRemoteChange?.(records.filter((r): r is ObjectRecord => r !== undefined));
+    this.events.onRemoteChange?.(
+      records.filter((r): r is ObjectRecord => r !== undefined),
+      tagRecords.filter((r): r is TagRecord => r !== undefined),
+    );
     // Caught up only if this message brings us to the database's current count.
     if (counter !== undefined && msg.counter === counter && !this.hasPendingWrites) this.counter = counter;
   }

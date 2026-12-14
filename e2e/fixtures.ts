@@ -82,6 +82,11 @@ export class App {
     return this.page.locator('.toast');
   }
 
+  /** The toast containing this text. */
+  toast(text: string | RegExp) {
+    return this.page.locator('.toast', { hasText: text });
+  }
+
   chart() {
     return this.page.locator('.ep-chart svg');
   }

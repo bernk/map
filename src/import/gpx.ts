@@ -1,6 +1,7 @@
 import type { GeoPoint, NewMapObject } from '../model/types';
 import type { Importer, ImportResult } from './importers';
 import { hasExtension } from './fileUtils';
+import { WM_NS } from '../export/writers';
 
 const child = (el: Element, name: string) => {
   for (const c of Array.from(el.children)) if (c.localName === name) return c;
@@ -25,14 +26,32 @@ function parsePoint(el: Element): GeoPoint | null {
   const lon = parseFloat(el.getAttribute('lon') ?? '');
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const p: GeoPoint = { lat, lon };
-  const ele = parseFloat(text(el, 'ele') ?? '');
-  if (Number.isFinite(ele)) p.ele = ele;
-  const time = Date.parse(text(el, 'time') ?? '');
-  if (Number.isFinite(time)) p.time = time;
+  // One pass over the children (this runs for every point of every file).
+  for (let c = el.firstElementChild; c; c = c.nextElementSibling) {
+    if (c.localName === 'ele') {
+      const ele = parseFloat(c.textContent ?? '');
+      if (Number.isFinite(ele)) p.ele = ele;
+    } else if (c.localName === 'time') {
+      const time = Date.parse(c.textContent ?? '');
+      if (Number.isFinite(time)) p.time = time;
+    }
+  }
   return p;
 }
 
 const points = (els: Element[]) => els.map(parsePoint).filter((p): p is GeoPoint => p !== null);
+
+/** Tags and color from our own GPX extensions (see export/writers.ts), so exports come back as they were. */
+function extras(el: Element): { tagNames?: string[]; color?: string } {
+  const ext = child(el, 'extensions');
+  if (!ext) return {};
+  const out: { tagNames?: string[]; color?: string } = {};
+  const tags = Array.from(ext.children).filter((c) => c.localName === 'tag' && c.namespaceURI === WM_NS).map((c) => c.textContent?.trim() ?? '').filter(Boolean);
+  if (tags.length) out.tagNames = tags;
+  const color = Array.from(ext.children).find((c) => c.localName === 'color' && c.namespaceURI === WM_NS)?.textContent?.trim();
+  if (color && /^#[0-9a-f]{6}$/i.test(color)) out.color = color;
+  return out;
+}
 
 export function parseGpx(xml: string, fallbackName = 'Untitled'): ImportResult {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
@@ -59,6 +78,7 @@ export function parseGpx(xml: string, fallbackName = 'Untitled'): ImportResult {
       name: text(trk, 'name') ?? metaName ?? (trks.length > 1 ? `${fallbackName} ${i + 1}` : fallbackName),
       notes: text(trk, 'desc') ?? text(trk, 'cmt'),
       segments,
+      ...extras(trk),
     });
   });
 
@@ -71,6 +91,7 @@ export function parseGpx(xml: string, fallbackName = 'Untitled'): ImportResult {
       name: text(rte, 'name') ?? (rtes.length > 1 ? `${fallbackName} route ${i + 1}` : `${fallbackName} route`),
       notes: text(rte, 'desc') ?? text(rte, 'cmt'),
       segments: [pts],
+      ...extras(rte),
     });
   });
 
@@ -82,6 +103,7 @@ export function parseGpx(xml: string, fallbackName = 'Untitled'): ImportResult {
       name: text(wpt, 'name') ?? `Waypoint ${i + 1}`,
       notes: text(wpt, 'desc') ?? text(wpt, 'cmt'),
       ...p,
+      ...extras(wpt),
     });
   });
 

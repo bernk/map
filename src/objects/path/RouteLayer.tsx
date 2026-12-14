@@ -1,12 +1,21 @@
 import type { AddLayerObject } from 'maplibre-gl';
 import { useMap } from '../../map/MapContext';
-import { useObjectSource, VISIBLE } from '../../map/objectSource';
+import { NOTHING, SELECTION_COLOR, useObjectSource, useSelectionFilter, VISIBLE } from '../../map/objectSource';
 import { useHideSelected, usePathItems } from './pathFeatures';
 
 const DRAWN = ['route-casing', 'route-line'];
 
 /** Routes are planned rather than recorded, so they're dashed. */
 const LAYERS: AddLayerObject[] = [
+  {
+    // Halo under the multi-selected routes.
+    id: 'route-sel',
+    type: 'line',
+    source: 'routes',
+    filter: NOTHING,
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': SELECTION_COLOR, 'line-width': 13, 'line-opacity': 0.85 },
+  },
   {
     id: 'route-casing',
     type: 'line',
@@ -37,5 +46,6 @@ export function RouteLayer() {
   const items = usePathItems('route');
   useObjectSource(map, 'routes', LAYERS, items);
   useHideSelected(map, DRAWN);
+  useSelectionFilter(map, 'route-sel');
   return null;
 }

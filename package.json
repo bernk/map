@@ -15,6 +15,7 @@
     "deploy": "bash scripts/deploy-pages.sh"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "lucide-react": "^1.87.0",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",

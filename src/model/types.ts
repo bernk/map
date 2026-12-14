@@ -87,13 +87,21 @@ export type Segments = GeoPoint[][];
 
 /** Fields the store fills in when an object is created. */
 type Generated = 'id' | 'createdAt' | 'updatedAt' | 'visible' | 'color' | 'tags';
-type Optional = Partial<Pick<BaseObject, 'visible' | 'color' | 'tags'>>;
+type Optional = Partial<Pick<BaseObject, 'visible' | 'color' | 'tags'>> & {
+  /** Tags by name (e.g. the folder an item came from): existing tags are used, missing ones created. */
+  tagNames?: string[];
+};
 
-/** Input shape for creating objects (e.g. from an importer). Paths come with their full points. */
+/**
+ * Input shape for creating objects (e.g. from an importer). Paths come with their full points, and may
+ * come with their summary and preview already computed from them (e.g. while a long import yields to the
+ * page between files), which saves computing them when they're added.
+ */
+type PathInput = Optional & { segments: Segments; described?: Pick<PathBase, 'summary' | 'preview'> };
 export type NewMapObject =
   | (Omit<Waypoint, Generated> & Optional)
-  | (Omit<Track, Generated | 'summary' | 'preview'> & Optional & { segments: Segments })
-  | (Omit<Route, Generated | 'summary' | 'preview'> & Optional & { segments: Segments });
+  | (Omit<Track, Generated | 'summary' | 'preview'> & PathInput)
+  | (Omit<Route, Generated | 'summary' | 'preview'> & PathInput);
 
 export interface Tag {
   id: string;
@@ -114,4 +122,4 @@ export const OBJECT_TYPES: ObjectType[] = ['track', 'route', 'waypoint'];
 export const PALETTE = ['#e8590c', '#1c7ed6', '#d6336c', '#2f9e44', '#7048e8', '#f59f00', '#0c8599', '#495057'];
 
 /** The library's natural order: oldest first. Ties (e.g. objects migrated from one import) go by id. */
-export const byCreation = (a: BaseObject, b: BaseObject) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+export const byCreation = (a: { id: string; createdAt: number }, b: { id: string; createdAt: number }) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

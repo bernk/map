@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"title":"Pinnacle Peak","notes":"Scramble","tags":["Summits"]},"geometry":{"type":"Point","coordinates":[-121.715,46.765,1950]}},
+{"type":"Feature","properties":{"name":"Pinnacle approach","type":"route"},"geometry":{"type":"LineString","coordinates":[[-121.73,46.78],[-121.72,46.77],[-121.715,46.765]]}}
+]}

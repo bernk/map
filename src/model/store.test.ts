@@ -247,3 +247,94 @@ describe('database versions', () => {
     expect(S.useObjects.getState().storageError).toBeNull();
   });
 });
+
+describe('tags', () => {
+  const tagNames = (id: string) => {
+    const { objects, tags } = S.useObjects.getState();
+    const o = objects.find((x) => x.id === id)!;
+    return o.tags.map((t) => tags.find((x) => x.id === t)!.name);
+  };
+
+  it('tags objects by name, reusing tags whatever the case, in one undo step', async () => {
+    const { addObjects, editTags } = S.useObjects.getState();
+    const [a, b] = addObjects([waypoint('A'), waypoint('B')]);
+    editTags([a.id, b.id], { addNames: ['Camping', ' camping ', 'Trip 2024'] });
+    expect(S.useObjects.getState().tags.map((t) => t.name)).toEqual(['Camping', 'Trip 2024']);
+    expect(tagNames(a.id)).toEqual(['Camping', 'Trip 2024']);
+    expect(S.useHistory.getState().undo.at(-1)!.label).toBe('Tag 2 items “Camping”, “Trip 2024”');
+
+    S.history.undo();
+    expect(S.useObjects.getState().tags).toEqual([]);
+    expect(tagNames(a.id)).toEqual([]);
+    S.history.redo();
+    expect(tagNames(b.id)).toEqual(['Camping', 'Trip 2024']);
+    await reopen();
+    expect(tagNames(b.id)).toEqual(['Camping', 'Trip 2024']);
+  });
+
+  it('removes tags from objects', () => {
+    const { addObjects, editTags, createTag } = S.useObjects.getState();
+    const t = createTag('Old');
+    const [a] = addObjects([{ ...waypoint('A'), tags: [t.id] }]);
+    S.useObjects.getState().editTags([a.id], { remove: [t.id] });
+    expect(tagNames(a.id)).toEqual([]);
+    expect(editTags([a.id], { remove: [t.id] })).toBeUndefined(); // nothing to do
+  });
+
+  it('deleting a tag takes it off every object, and undo puts it back', async () => {
+    const { addObjects, createTag } = S.useObjects.getState();
+    const t = createTag('Old');
+    const keep = createTag('Keep');
+    const [a, b] = addObjects([{ ...waypoint('A'), tags: [t.id, keep.id] }, { ...waypoint('B'), tags: [t.id] }]);
+    S.useObjects.getState().deleteTags([t.id]);
+    expect(S.useObjects.getState().tags.map((x) => x.name)).toEqual(['Keep']);
+    expect(tagNames(a.id)).toEqual(['Keep']);
+    expect(tagNames(b.id)).toEqual([]);
+    await reopen();
+    expect(S.useObjects.getState().tags.map((x) => x.name)).toEqual(['Keep']);
+    expect(tagNames(a.id)).toEqual(['Keep']);
+  });
+
+  it('undoes a tag delete', () => {
+    const { addObjects, createTag } = S.useObjects.getState();
+    const t = createTag('Old');
+    const [a] = addObjects([{ ...waypoint('A'), tags: [t.id] }]);
+    S.useObjects.getState().deleteTags([t.id]);
+    S.history.undo();
+    expect(tagNames(a.id)).toEqual(['Old']);
+  });
+
+  it('merges tags', () => {
+    const { addObjects, createTag } = S.useObjects.getState();
+    const hike = createTag('Hike'), hiking = createTag('hiking'), other = createTag('Other');
+    const [a, b] = addObjects([{ ...waypoint('A'), tags: [hiking.id, other.id] }, { ...waypoint('B'), tags: [hike.id, hiking.id] }]);
+    S.useObjects.getState().mergeTags([hiking.id], hike.id);
+    expect(S.useObjects.getState().tags.map((x) => x.name)).toEqual(['Hike', 'Other']);
+    expect(tagNames(a.id)).toEqual(['Other', 'Hike']);
+    expect(tagNames(b.id)).toEqual(['Hike']);
+    expect(S.useHistory.getState().undo.at(-1)!.label).toBe('Merge tag “hiking” into “Hike”');
+  });
+
+  it('renames and recolors tags; creating an existing name returns that tag', () => {
+    const { createTag, updateTag } = S.useObjects.getState();
+    const t = createTag('Ski');
+    expect(createTag('SKI').id).toBe(t.id);
+    updateTag(t.id, { name: 'Skiing ' });
+    updateTag(t.id, { color: '#000000' });
+    expect(S.useObjects.getState().tags[0]).toMatchObject({ name: 'Skiing', color: '#000000' });
+    updateTag(t.id, { name: '  ' }); // a blank name is ignored
+    expect(S.useObjects.getState().tags[0].name).toBe('Skiing');
+  });
+
+  it('creates tags named by imported objects, shared across the batch', () => {
+    const added = S.useObjects.getState().addObjects([
+      { ...waypoint('A'), tagNames: ['Trip'] },
+      { ...track('T'), tagNames: ['trip', 'Day 1'] },
+    ]);
+    expect(S.useObjects.getState().tags.map((t) => t.name)).toEqual(['Trip', 'Day 1']);
+    expect(tagNames(added[1].id)).toEqual(['Trip', 'Day 1']);
+    expect('tagNames' in added[0]).toBe(false);
+    S.history.undo();
+    expect(S.useObjects.getState().tags).toEqual([]);
+  });
+});

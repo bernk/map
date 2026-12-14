@@ -1,7 +1,5 @@
 import { useEffect } from 'react';
-import { history } from '../model/store';
-import type { Entry } from '../model/history';
-import type { MapObject } from '../model/types';
+import { history, type HistoryEntry } from '../model/store';
 import { toast } from './toasts';
 
 /** Undo the latest edit and say what was undone. */
@@ -19,7 +17,7 @@ export function redo() {
  * Undo one particular edit from a toast's Undo button. If other edits have been made since, undoing
  * would undo those instead, so explain rather than guess.
  */
-export function undoEntry(entry: Entry<MapObject> | undefined) {
+export function undoEntry(entry: HistoryEntry | undefined) {
   const top = history.useHistory.getState().undo.at(-1);
   if (!entry || top !== entry) {
     toast("Can't undo that from here: you've made other changes since. Use Undo to step back through them.", 'warn', 6000);

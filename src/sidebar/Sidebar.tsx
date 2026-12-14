@@ -5,6 +5,10 @@ import { useSettings } from '../model/settings';
 import { ObjectList } from './ObjectList';
 import { ObjectDetail } from './ObjectDetail';
 import { SettingsMenu } from './SettingsMenu';
+import { FilterPanel } from './FilterPanel';
+import { BatchBar } from './BatchBar';
+import { useSidebarView } from './sidebarView';
+import { selectingNow, useSelection } from '../model/selection';
 
 export function Sidebar() {
   const selected = useObjects(selectSelected);
@@ -12,6 +16,8 @@ export function Sidebar() {
   const undoLabel = useHistory((s) => s.undo.at(-1)?.label);
   const redoLabel = useHistory((s) => s.redo.at(-1)?.label);
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const view = useSidebarView((s) => s.view);
+  const selecting = useSelection(selectingNow);
 
   return (
     <aside className="sidebar">
@@ -45,7 +51,8 @@ export function Sidebar() {
           </button>
         </div>
       </header>
-      {selected ? <ObjectDetail key={selected.id} obj={selected} /> : <ObjectList />}
+      {selected ? <ObjectDetail key={selected.id} obj={selected} /> : view === 'filter' ? <FilterPanel /> : <ObjectList />}
+      {selecting && !selected && view === 'list' && <BatchBar />}
     </aside>
   );
 }

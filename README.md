@@ -19,7 +19,23 @@ npm run e2e:perf   # the quality bar from docs/PLAN.md, measured on a generated 
 - **Measure tool** (ruler button): click or tap two points for the straight-line distance between them. Drag either
   end to adjust; a third click starts over; Esc exits. Long lines follow the great circle the distance is measured on.
 - **Compass** appears only while the map is rotated or tilted; tap it to return to north-up and flat.
-- **GPX import** (button or drag and drop) of tracks, routes, and waypoints.
+- **Import** (button or drag and drop) of GPX, KML/KMZ and GeoJSON files, or zips of them: tracks, routes, and
+  waypoints. Folders (in a zip, or KML folders) become tags. Items already in the library are skipped, so importing the
+  same export twice doesn't duplicate anything. Hundreds of files at once are fine; progress shows while they're read.
+- **Tags**: add them from an item's details or to many items at once; create, rename, recolor, merge and delete them
+  in the Tags and filter panel (the sliders button). Renaming a tag to an existing name offers to merge them.
+- **Filter** what's on the map: each tag can be shown (only items with a shown tag appear) or hidden (hiding wins), and
+  built-in attributes narrow it further: type, date, path length, and source file name. "Showing 312 of 1,480" says
+  how much is on the map; items the filter hides are left out of the list (with a way to list them) and say why
+  they're hidden. The filter is kept on the device between visits.
+- **List**: search names and tags, sort by date added, name, recorded date or length, and optionally list only what's
+  in the map view.
+- **Multi-select and batch actions**: Cmd/Ctrl-click and Shift-click in the list, Shift-drag a box on the map, the
+  Select button (for touch screens), or "Select all". Then tag, untag, recolor, show, hide, zoom to, export or delete
+  them all as one undoable step. Esc stops selecting.
+- **Export** an item, a selection or the whole library as GPX or GeoJSON (tags and colors included), and **back up**
+  the whole library to one file from the settings menu. Restoring a backup adds what's missing and updates what's
+  older, never removing anything.
 - **Paths** (tracks and routes): stats (distance, elevation gain and loss, high and low points; for tracks also total and
   moving time and moving speed) and an elevation profile under the map. Hover or drag along the profile, or hover the
   path on the map, to see distance, elevation, and for tracks time of day, elapsed time and speed at that spot. Tracks
@@ -43,15 +59,16 @@ npm run e2e:perf   # the quality bar from docs/PLAN.md, measured on a generated 
 
 | Path | What it holds |
 | --- | --- |
-| `src/model/` | Data model (`types.ts`), the library store and its edit actions (`store.ts`), undo/redo history (`history.ts`), UI settings persisted to localStorage (`settings.ts`), formatting and geometry helpers |
+| `src/model/` | Data model (`types.ts`), the library store and its edit actions, objects and tags (`store.ts`), undo/redo history (`history.ts`), the filter and its rules (`filter.ts`), what the filter currently hides (`visibility.ts`), the multi-selection (`selection.ts`), UI settings persisted to localStorage (`settings.ts`), formatting and geometry helpers |
 | `src/data/` | The on-device database (`db.ts`): object records, path points stored by column, batched writes, cross-tab updates; migration from the first version (`migrate.ts`); path summaries, map previews and point encoding (`pathData.ts`); on-demand point loading (`points.ts`) |
 | `src/map/` | MapLibre map (`MapView.tsx`), basemap catalogue (`basemaps.ts`), layer picker, coordinate/elevation readout, DEM elevation sampler (`dem.ts`) |
 | `src/tools/` | Map tools that take over clicks (`tool.ts`), the measure tool |
 | `src/ui/` | Toasts, undo/redo commands and shortcuts, the storage warning banner, offline badge, service worker registration and update prompt (`appUpdate.ts`) |
 | `e2e/` | End-to-end tests (Playwright) and their fixtures; `library.ts` generates the 10× test library, `perf.spec.ts` measures the quality bar |
 | `build/` | Build plugins: the service worker generator (`serviceWorker.ts`) and its template (`sw.js`) |
-| `src/sidebar/` | Saved-items list, object detail panel, settings menu |
-| `src/import/` | Importer registry (`importers.ts`), import hook, drag-and-drop target |
+| `src/sidebar/` | Saved-items list (windowed; sorting in `listOrder.ts`), object detail panel, tag picker, tags and filter panel, batch action bar, export menu, settings menu |
+| `src/import/` | Importer registry (`importers.ts`) and importers (GPX, KML, GeoJSON, zip, backups), the import pipeline (`importFiles.ts`: zips, progress, duplicate skipping), drag-and-drop target |
+| `src/export/` | GPX and GeoJSON writers (`writers.ts`), the backup format (`backup.ts`), downloads (`exportFiles.ts`) |
 | `src/objects/registry.tsx` | Per-type modules: icon, list summary, detail section, map layer, bottom panel |
 | `src/objects/path/` | Path stats (`profile.ts`), terrain elevation fill (`terrain.ts`), scrub/reference cursor (`cursor.ts`), track and route layers, selected-path overlay, detail stats, elevation profile panel |
 | `src/objects/waypoint/` | Waypoint map layer |

@@ -1,11 +1,20 @@
 import type { AddLayerObject } from 'maplibre-gl';
 import { useMap } from '../../map/MapContext';
-import { useObjectSource, VISIBLE } from '../../map/objectSource';
+import { NOTHING, SELECTION_COLOR, useObjectSource, useSelectionFilter, VISIBLE } from '../../map/objectSource';
 import { useHideSelected, usePathItems } from './pathFeatures';
 
 const DRAWN = ['track-casing', 'track-line'];
 
 const LAYERS: AddLayerObject[] = [
+  {
+    // Halo under the multi-selected tracks.
+    id: 'track-sel',
+    type: 'line',
+    source: 'tracks',
+    filter: NOTHING,
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': SELECTION_COLOR, 'line-width': 13, 'line-opacity': 0.85 },
+  },
   {
     id: 'track-casing',
     type: 'line',
@@ -37,5 +46,6 @@ export function TrackLayer() {
   const items = usePathItems('track');
   useObjectSource(map, 'tracks', LAYERS, items);
   useHideSelected(map, DRAWN);
+  useSelectionFilter(map, 'track-sel');
   return null;
 }

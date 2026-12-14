@@ -1,3 +1,4 @@
+import { isShown, useVisibility } from '../../model/visibility';
 import { useEffect, useMemo, useRef } from 'react';
 import { Marker, type AddLayerObject, type Map as MLMap } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
@@ -70,7 +71,8 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 /** Map furniture for the selected path: start/end dots, scrub and reference markers, and the stretch between them. */
 export function PathOverlay() {
   const selected = useObjects(selectSelected);
-  if (!selected || !isPath(selected) || !selected.visible) return null;
+  const filtered = useVisibility((s) => s.filtered);
+  if (!selected || !isPath(selected) || !isShown(selected, filtered)) return null;
   return <SelectedPath key={selected.id} path={selected} />;
 }
 

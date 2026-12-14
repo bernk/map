@@ -1,5 +1,11 @@
-import { ChevronLeft, Crosshair, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { ChevronLeft, Crosshair, Eye, EyeOff, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { history, useObjects } from '../model/store';
+import { useVisibility } from '../model/visibility';
+import { useSettings } from '../model/settings';
+import { TagPicker } from './TagPicker';
+import { ExportMenu } from './ExportMenu';
+import { describeReasons } from './reasons';
+import { useSidebarView } from './sidebarView';
 import { toast } from '../ui/toasts';
 import { undoEntry } from '../ui/undo';
 import { PALETTE, TYPE_LABELS, type MapObject } from '../model/types';
@@ -13,6 +19,9 @@ export function ObjectDetail({ obj }: { obj: MapObject }) {
   const mod = moduleFor(obj);
   const Icon = mod.icon;
   const Detail = mod.Detail;
+  const reasons = useVisibility((s) => s.filtered.get(obj.id));
+  const tags = useObjects((s) => s.tags);
+  const units = useSettings((s) => s.units);
 
   const zoomTo = () => map && zoomToObjects(map, [obj]);
 
@@ -53,9 +62,35 @@ export function ObjectDetail({ obj }: { obj: MapObject }) {
           <button onClick={() => setVisible(obj.id, !obj.visible)}>
             {obj.visible ? <EyeOff size={16} /> : <Eye size={16} />} {obj.visible ? 'Hide' : 'Show'}
           </button>
-          <button className="danger" onClick={remove}>
-            <Trash2 size={16} /> Delete
+          <ExportMenu objects={[obj]} label={false} />
+          <button className="danger" onClick={remove} aria-label="Delete" title="Delete">
+            <Trash2 size={16} />
           </button>
+        </div>
+
+        {reasons && (
+          <div className="hidden-reason" role="status">
+            <strong>Not on the map:</strong>
+            <ul>
+              {describeReasons(obj, reasons, tags, units).map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+            <button
+              className="text-button"
+              onClick={() => {
+                select(null);
+                useSidebarView.getState().set('filter');
+              }}
+            >
+              <SlidersHorizontal size={14} /> Change the filter
+            </button>
+          </div>
+        )}
+
+        <div className="field">
+          <span className="field-label">Tags</span>
+          <TagPicker obj={obj} />
         </div>
 
         {Detail && <Detail obj={obj} />}
